@@ -194,4 +194,697 @@
             <input id="fieldMobile" type="tel" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate
+            <label class="text-xs font-semibold text-slate-500">公司市話</label>
+            <input id="fieldPhone" type="tel" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-500">Email</label>
+          <input id="fieldEmail" type="email" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-500">公司地址</label>
+          <input id="fieldAddress" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">網站</label>
+            <input id="fieldWebsite" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">統一編號</label>
+            <input id="fieldTaxId" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-500">備註</label>
+          <textarea id="fieldNotes" rows="2" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-100 bg-white flex gap-2.5">
+        <button id="deleteCardBtn" onclick="deleteCurrentCard()" class="hidden px-4 py-3 rounded-xl bg-red-50 text-red-600 font-semibold text-sm">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+        <button onclick="closeEditModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">取消</button>
+        <button onclick="attemptSaveCard()" class="flex-[2] py-3 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-md">
+          <i class="fa-solid fa-cloud-arrow-up mr-1"></i> 儲存並備份至 Google
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 重複名片提示 Modal -->
+  <div id="duplicateModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-5">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl mb-3">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 class="font-bold text-lg text-slate-800">發現重複的聯絡人資料</h3>
+      <p id="duplicateDesc" class="text-sm text-slate-600 mt-1.5 leading-relaxed"></p>
+      <div class="mt-5 space-y-2">
+        <button onclick="confirmSaveWithMode('overwrite')" class="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-sm">
+          更新覆蓋舊資料
+        </button>
+        <button onclick="confirmSaveWithMode('new')" class="w-full py-3 rounded-xl bg-slate-100 text-slate-800 font-semibold text-sm">
+          保留為兩筆不同資料
+        </button>
+        <button onclick="document.getElementById('duplicateModal').classList.add('hidden')" class="w-full py-2 text-xs text-slate-400">
+          返回編輯
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 資料管理 / Excel 匯出 / 舊 JSON 匯入 Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl" style="padding-bottom: calc(var(--sab) + 20px);">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+        <h3 class="font-bold text-base text-slate-800">Google 試算表與備份管理</h3>
+        <button onclick="document.getElementById('settingsModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+          <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Google 試算表自動同步已啟用</p>
+          <p class="text-[11px] text-emerald-700 mt-1">所有名片文字與高解析度圖片皆已自動備份至你的 Google 雲端硬碟。</p>
+        </div>
+
+        <button onclick="exportToExcel()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+          <i class="fa-solid fa-file-excel text-base"></i> 下載為 Excel 檔案 (.xlsx)
+        </button>
+
+        <div>
+          <input id="syncCatJsonInput" type="file" accept=".json,application/json" class="hidden" onchange="handleSyncCategoriesFromJson(event)" />
+          <button onclick="document.getElementById('syncCatJsonInput').click()" class="w-full py-3.5 px-4 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 font-semibold text-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-tags text-base"></i> 僅從舊 JSON 還原分類標籤（不重傳圖片）
+          </button>
+        </div>
+
+        <div>
+          <input id="jsonImportInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportOldJson(event)" />
+          <button onclick="document.getElementById('jsonImportInput').click()" class="w-full py-3.5 px-4 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-file-import text-base"></i> 分批匯入舊版 JSON 備份檔
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100">
+          <label class="text-[11px] font-semibold text-slate-400">授權碼 (License Key - 已自動記憶)</label>
+          <input id="licenseKeyInput" type="text" onchange="saveLicenseKey(this.value)" placeholder="請輸入 Google 試算表 Users 分頁中的授權碼"
+            class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 font-mono" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全螢幕名片放大檢視 Lightbox -->
+  <div id="lightboxModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4">
+    <img id="lightboxImg" src="" alt="名片全螢幕檢視" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl" />
+    <p class="text-white/70 text-xs mt-4">點擊畫面任意處關閉預覽</p>
+  </div>
+
+  <!-- ================= 核心邏輯腳本 ================= -->
+  <script>
+    let allCards = [];
+    let selectedCategory = '全部';
+    let pendingCroppedBase64 = null;
+    let duplicateMatchId = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
+      if (savedKey) localStorage.setItem('snapcard_license_key', savedKey);
+      document.getElementById('licenseKeyInput').value = savedKey;
+      loadCards(false);
+    });
+
+    function getLicenseKey() {
+      return localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
+    }
+
+    function saveLicenseKey(val) {
+      if (val && val.trim()) {
+        localStorage.setItem('snapcard_license_key', val.trim());
+        loadCards(true);
+      }
+    }
+
+    async function callGasApi(payload) {
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("請在這裡貼上")) {
+        alert("請先在 index.html 中設定你的 GAS_WEB_APP_URL 網址！");
+        throw new Error("Missing GAS URL");
+      }
+      payload.licenseKey = getLicenseKey();
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function loadCards(showSpin) {
+      const icon = document.getElementById('refreshIcon');
+      const statusEl = document.getElementById('syncStatus');
+      if (showSpin) icon.classList.add('fa-spin');
+      statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block animate-ping"></span> 同步雲端中...`;
+
+      const cached = localStorage.getItem('snapcard_cache_v3');
+      if (cached) {
+        allCards = JSON.parse(cached);
+        renderCardList();
+      }
+
+      try {
+        const result = await callGasApi({ action: 'list' });
+        if (result.status === 'ok') {
+          allCards = result.cards || [];
+          localStorage.setItem('snapcard_cache_v3', JSON.stringify(allCards));
+          renderCardList();
+          statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> 已同步 Google 試算表`;
+        } else {
+          statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400 inline-block"></span> ${result.message}`;
+        }
+      } catch (e) {
+        statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span> 離線模式（顯示快取）`;
+      } finally {
+        if (showSpin) icon.classList.remove('fa-spin');
+      }
+    }
+
+    function compareCompanyName(a, b) {
+      const compA = (a.company || '').trim();
+      const compB = (b.company || '').trim();
+      if (!compA && !compB) return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+      if (!compA) return 1;
+      if (!compB) return -1;
+
+      const isEngA = /^[A-Za-z0-9]/.test(compA);
+      const isEngB = /^[A-Za-z0-9]/.test(compB);
+
+      if (isEngA && !isEngB) return -1;
+      if (!isEngA && isEngB) return 1;
+
+      if (isEngA && isEngB) {
+        const res = compA.localeCompare(compB, 'en', { sensitivity: 'base' });
+        return res !== 0 ? res : (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+      }
+
+      const resZh = compA.localeCompare(compB, 'zh-Hant-TW');
+      return resZh !== 0 ? resZh : (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+    }
+
+    function renderCategoryBar() {
+      const categories = ['全部', ...new Set(allCards.map(c => (c.category && c.category.trim()) ? c.category.trim() : '未分類'))];
+      if (!categories.includes(selectedCategory)) {
+        selectedCategory = '全部';
+      }
+
+      const bar = document.getElementById('categoryFilterBar');
+      const datalist = document.getElementById('categoryOptions');
+
+      if (datalist) {
+        datalist.innerHTML = categories.filter(c => c !== '全部').map(c => `<option value="${escapeHtml(c)}">`).join('');
+      }
+      if (!bar) return;
+
+      bar.innerHTML = categories.map(cat => {
+        const active = selectedCategory === cat;
+        const cls = active
+          ? 'bg-blue-600 text-white font-bold shadow-xs'
+          : 'bg-slate-800 text-slate-300 hover:bg-slate-700';
+        return `<button onclick="selectCategory('${escapeHtml(cat)}')" class="px-3 py-1 rounded-full whitespace-nowrap transition ${cls}">${escapeHtml(cat)}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryBar();
+      renderCardList();
+    }
+
+    function renderCardList() {
+      renderCategoryBar();
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !query);
+
+      const filtered = allCards
+        .filter(c => {
+          const cardCat = (c.category && c.category.trim()) ? c.category.trim() : '未分類';
+          const matchCat = selectedCategory === '全部' || cardCat === selectedCategory;
+          if (!matchCat) return false;
+          if (!query) return true;
+          return [c.name, c.company, c.title, c.department, c.category, c.mobile, c.phone, c.email, c.notes]
+            .some(v => v && String(v).toLowerCase().includes(query));
+        })
+        .sort(compareCompanyName);
+
+      document.getElementById('cardCountText').textContent = `共 ${filtered.length} 張名片（公司 A-Z → 中文）`;
+      const container = document.getElementById('cardListContainer');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-16 text-slate-400">
+            <i class="fa-regular fa-address-card text-4xl mb-3 opacity-50"></i>
+            <p class="text-sm font-medium">尚無符合的名片資料</p>
+            <p class="text-xs mt-1">點擊下方藍色按鈕直接拍攝名片</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(card => {
+        const thumbHtml = card.imageUrl
+          ? `<img src="${card.imageUrl}" alt="名片" loading="lazy" onclick="event.stopPropagation(); openLightbox('${card.imageUrl}')"
+               class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex-none shadow-2xs cursor-zoom-in" />`
+          : `<div class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex-none flex flex-col items-center justify-center text-slate-400">
+               <i class="fa-regular fa-id-card text-xl"></i>
+               <span class="text-[10px] mt-1">無影像</span>
+             </div>`;
+
+        const deptAndTitle = [card.department, card.title].filter(Boolean).join(' · ');
+        const catBadge = (card.category && card.category.trim()) ? card.category.trim() : '未分類';
+        const phoneDisplay = card.mobile || card.phone || '';
+        const callBtn = phoneDisplay
+          ? `<a href="tel:${phoneDisplay}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center active:bg-emerald-100 flex-none">
+               <i class="fa-solid fa-phone text-xs"></i>
+             </a>`
+          : '';
+
+        return `
+          <div onclick='openEditModal(${JSON.stringify(card).replace(/'/g, "&#39;")})'
+               class="bg-white rounded-2xl p-3 shadow-2xs border border-slate-100 active:scale-[0.99] transition flex items-center gap-3 cursor-pointer">
+            ${thumbHtml}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-1">
+                <h3 class="font-bold text-base text-slate-900 truncate">${escapeHtml(card.name || '未命名')}</h3>
+                <span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded truncate flex-none">${escapeHtml(catBadge)}</span>
+              </div>
+              ${deptAndTitle ? `<p class="text-[11px] font-medium text-blue-600 truncate mt-0.5">${escapeHtml(deptAndTitle)}</p>` : ''}
+              <p class="text-xs font-medium text-slate-700 truncate mt-0.5">${escapeHtml(card.company || '未填寫公司')}</p>
+              <div class="flex items-center justify-between mt-1.5">
+                <span class="text-xs text-slate-500 font-mono truncate">${escapeHtml(phoneDisplay || card.email || '')}</span>
+                ${callBtn}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function handleImageSelected(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      showLoading(true, "AI 正在辨識並自動裁切名片...", "高解析度擷取部門與職稱，並保留原圖畫質");
+
+      try {
+        const originalDataUrl = await readFileAsDataUrl(file);
+        const originalImg = await loadImage(originalDataUrl);
+        const lightBase64 = createResizedBase64(originalImg, 1600, 0.85);
+
+        const scanRes = await callGasApi({
+          action: 'scan',
+          imageBase64: lightBase64,
+          mimeType: 'image/jpeg'
+        });
+
+        if (scanRes.status !== 'ok') {
+          throw new Error(scanRes.message || '辨識失敗');
+        }
+
+        const aiData = scanRes.data;
+        const losslessCroppedDataUrl = cropAndRotateLossless(originalImg, aiData.boundingBox, aiData.rotationNeeded || 0);
+        pendingCroppedBase64 = losslessCroppedDataUrl;
+
+        openEditModal({
+          id: '',
+          name: aiData.name || '',
+          title: aiData.title || '',
+          company: aiData.company || '',
+          department: aiData.department || '',
+          category: aiData.category || '未分類',
+          mobile: aiData.mobile || '',
+          phone: aiData.phone || '',
+          email: aiData.email || '',
+          address: aiData.address || '',
+          website: aiData.website || '',
+          taxId: aiData.taxId || '',
+          notes: aiData.notes || '',
+          imageUrl: losslessCroppedDataUrl
+        }, true);
+
+      } catch (err) {
+        alert("辨識發生錯誤：" + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function cropAndRotateLossless(img, box, rotationDeg) {
+      const b = box || { ymin: 0, xmin: 0, ymax: 1000, xmax: 1000 };
+      const pad = 15;
+      const ymin = Math.max(0, (b.ymin - pad)) / 1000;
+      const xmin = Math.max(0, (b.xmin - pad)) / 1000;
+      const ymax = Math.min(1000, (b.ymax + pad)) / 1000;
+      const xmax = Math.min(1000, (b.xmax + pad)) / 1000;
+
+      const sx = Math.round(img.naturalWidth * xmin);
+      const sy = Math.round(img.naturalHeight * ymin);
+      const sWidth = Math.max(50, Math.round(img.naturalWidth * (xmax - xmin)));
+      const sHeight = Math.max(50, Math.round(img.naturalHeight * (ymax - ymin)));
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const deg = ((rotationDeg % 360) + 360) % 360;
+
+      if (deg === 90 || deg === 270) {
+        canvas.width = sHeight;
+        canvas.height = sWidth;
+      } else {
+        canvas.width = sWidth;
+        canvas.height = sHeight;
+      }
+
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, -sWidth / 2, -sHeight / 2, sWidth, sHeight);
+
+      return canvas.toDataURL('image/jpeg', 0.95);
+    }
+
+    function attemptSaveCard() {
+      const name = document.getElementById('fieldName').value.trim();
+      const mobile = document.getElementById('fieldMobile').value.trim();
+      const email = document.getElementById('fieldEmail').value.trim();
+      const currentId = document.getElementById('fieldId').value;
+
+      if (!name) {
+        alert("請至少輸入聯絡人姓名");
+        return;
+      }
+
+      if (!currentId) {
+        const dup = allCards.find(c => {
+          const sameName = c.name && c.name.trim() === name;
+          const sameMobile = mobile && c.mobile && c.mobile.replace(/\D/g, '') === mobile.replace(/\D/g, '');
+          const sameEmail = email && c.email && c.email.trim().toLowerCase() === email.toLowerCase();
+          return sameName && (sameMobile || sameEmail || (!mobile && !email));
+        });
+
+        if (dup) {
+          duplicateMatchId = dup.id;
+          document.getElementById('duplicateDesc').textContent =
+            `系統中已有一筆「${dup.name}（${dup.company || '無公司'} / ${dup.mobile || dup.email || '無聯絡方式'}）」的紀錄，請問要如何處理？`;
+          document.getElementById('duplicateModal').classList.remove('hidden');
+          return;
+        }
+      }
+
+      confirmSaveWithMode(currentId ? 'overwrite' : 'new');
+    }
+
+    async function confirmSaveWithMode(mode) {
+      document.getElementById('duplicateModal').classList.add('hidden');
+      const cardData = {
+        id: mode === 'overwrite' ? (document.getElementById('fieldId').value || duplicateMatchId) : '',
+        fileId: document.getElementById('fieldFileId').value,
+        imageUrl: document.getElementById('fieldImageUrl').value,
+        name: document.getElementById('fieldName').value.trim(),
+        category: document.getElementById('fieldCategory').value.trim() || '未分類',
+        title: document.getElementById('fieldTitle').value.trim(),
+        company: document.getElementById('fieldCompany').value.trim(),
+        department: document.getElementById('fieldDepartment').value.trim(),
+        mobile: document.getElementById('fieldMobile').value.trim(),
+        phone: document.getElementById('fieldPhone').value.trim(),
+        email: document.getElementById('fieldEmail').value.trim(),
+        address: document.getElementById('fieldAddress').value.trim(),
+        website: document.getElementById('fieldWebsite').value.trim(),
+        taxId: document.getElementById('fieldTaxId').value.trim(),
+        notes: document.getElementById('fieldNotes').value.trim()
+      };
+
+      showLoading(true, "正在同步至 Google 試算表與雲端硬碟...", "上傳無損名片圖檔中");
+
+      try {
+        const res = await callGasApi({
+          action: 'save',
+          mode: mode,
+          card: cardData,
+          imageBase64: pendingCroppedBase64
+        });
+
+        if (res.status === 'ok') {
+          pendingCroppedBase64 = null;
+          closeEditModal();
+          await loadCards(false);
+        } else {
+          alert("儲存失敗：" + res.message);
+        }
+      } catch (e) {
+        alert("儲存發生錯誤：" + e.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteCurrentCard() {
+      const cardId = document.getElementById('fieldId').value;
+      if (!cardId || !confirm("確定要從手機與 Google 試算表中刪除此名片嗎？")) return;
+
+      showLoading(true, "正在刪除名片...", "");
+      try {
+        const res = await callGasApi({ action: 'delete', cardId: cardId });
+        if (res.status === 'ok') {
+          closeEditModal();
+          await loadCards(false);
+        }
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function exportToExcel() {
+      if (allCards.length === 0) {
+        alert("目前沒有名片資料可匯出");
+        return;
+      }
+      const sorted = [...allCards].sort(compareCompanyName);
+      const rows = sorted.map(c => ({
+        '分類': c.category || '未分類',
+        '公司名稱': c.company,
+        '部門': c.department,
+        '職稱': c.title,
+        '姓名': c.name,
+        '手機': c.mobile,
+        '公司市話': c.phone,
+        'Email': c.email,
+        '公司地址': c.address,
+        '網站': c.website,
+        '統一編號': c.taxId,
+        '備註': c.notes,
+        '名片圖片連結': c.imageUrl,
+        '建立時間': c.createdAt
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "名片通訊錄");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `SnapCard_AI_名片備份_${dateStr}.xlsx`);
+    }
+
+    async function handleSyncCategoriesFromJson(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+
+        const mappings = list.map(c => {
+          let rawCat = c.category || c.group || c.tag || c.tags || c.type || c.folder || c.label || '';
+          if (Array.isArray(rawCat)) rawCat = rawCat[0] || '';
+          return {
+            name: c.name || '',
+            company: c.company || '',
+            mobile: c.mobile || c.phone || '',
+            category: String(rawCat).trim()
+          };
+        }).filter(m => m.name && m.category && m.category !== '未分類');
+
+        if (mappings.length === 0) {
+          alert("在這個 JSON 檔案中找不到任何分類欄位資料（已檢查 category / group / tag / folder 等欄位）。");
+          return;
+        }
+
+        document.getElementById('settingsModal').classList.add('hidden');
+        showLoading(true, `正在比對並還原 ${mappings.length} 筆分類標籤...`, "僅更新試算表分類欄位，不會更動既有圖片");
+
+        const res = await callGasApi({ action: 'sync_categories', mappings: mappings });
+        if (res.status === 'ok') {
+          alert(`比對完成！已成功為試算表中的 ${res.updatedCount} 筆名片還原原本的分類標籤！`);
+          await loadCards(false);
+        } else {
+          alert("還原失敗：" + res.message);
+        }
+      } catch (e) {
+        alert("解析 JSON 失敗：" + e.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function handleImportOldJson(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+        if (list.length === 0) {
+          alert("JSON 檔案中找不到名片資料");
+          return;
+        }
+        if (!confirm(`共讀取到 ${list.length} 筆舊名片資料，將自動每 20 筆分批上傳至 Google 雲端，確定開始嗎？`)) return;
+
+        document.getElementById('settingsModal').classList.add('hidden');
+
+        const BATCH_SIZE = 20;
+        let totalImported = 0;
+
+        for (let i = 0; i < list.length; i += BATCH_SIZE) {
+          const chunk = list.slice(i, i + BATCH_SIZE);
+          const currentEnd = Math.min(i + BATCH_SIZE, list.length);
+          const percent = Math.round((currentEnd / list.length) * 100);
+
+          showLoading(
+            true,
+            `正在分批匯入名片 (${currentEnd} / ${list.length} 筆 - ${percent}%)`,
+            "請保持螢幕開啟，系統正在將文字、分類與名片影像寫入 Google 雲端..."
+          );
+
+          const res = await callGasApi({ action: 'import_batch', cards: chunk });
+          if (res.status !== 'ok') {
+            throw new Error(`第 ${i + 1}～${currentEnd} 批匯入失敗：${res.message}`);
+          }
+          totalImported += (res.count || chunk.length);
+        }
+
+        alert(`全部完成！共成功匯入 ${totalImported} 筆名片！`);
+        await loadCards(false);
+      } catch (e) {
+        alert("匯入中斷或失敗：" + e.message);
+        await loadCards(false);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function openEditModal(card, isNewScan = false) {
+      document.getElementById('modalTitle').textContent = isNewScan ? '辨識完成 - 確認並儲存' : '名片詳細資料';
+      document.getElementById('fieldId').value = card.id || '';
+      document.getElementById('fieldFileId').value = card.fileId || '';
+      document.getElementById('fieldImageUrl').value = isNewScan ? '' : (card.imageUrl || '');
+      document.getElementById('fieldName').value = card.name || '';
+      document.getElementById('fieldCategory').value = card.category || '未分類';
+      document.getElementById('fieldTitle').value = card.title || '';
+      document.getElementById('fieldCompany').value = card.company || '';
+      document.getElementById('fieldDepartment').value = card.department || '';
+      document.getElementById('fieldMobile').value = card.mobile || '';
+      document.getElementById('fieldPhone').value = card.phone || '';
+      document.getElementById('fieldEmail').value = card.email || '';
+      document.getElementById('fieldAddress').value = card.address || '';
+      document.getElementById('fieldWebsite').value = card.website || '';
+      document.getElementById('fieldTaxId').value = card.taxId || '';
+      document.getElementById('fieldNotes').value = card.notes || '';
+
+      const previewBox = document.getElementById('previewImageBox');
+      const previewImg = document.getElementById('croppedPreviewImg');
+      if (card.imageUrl) {
+        previewImg.src = card.imageUrl;
+        previewBox.classList.remove('hidden');
+      } else {
+        previewBox.classList.add('hidden');
+      }
+
+      document.getElementById('deleteCardBtn').classList.toggle('hidden', isNewScan || !card.id);
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      pendingCroppedBase64 = null;
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function openLightbox(url) {
+      if (!url) return;
+      document.getElementById('lightboxImg').src = url;
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderCardList();
+    }
+
+    function showLoading(show, title, sub) {
+      const el = document.getElementById('loadingOverlay');
+      if (show) {
+        document.getElementById('loadingTitle').textContent = title;
+        document.getElementById('loadingSub').textContent = sub;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function createResizedBase64(img, maxDim, quality) {
+      let w = img.naturalWidth;
+      let h = img.naturalHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
