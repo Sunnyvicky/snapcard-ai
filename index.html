@@ -627,7 +627,7 @@
       XLSX.writeFile(wb, `SnapCard_AI_名片備份_${dateStr}.xlsx`);
     }
 
-    async function handleImportOldJson(event) {
+async function handleImportOldJson(event) {
       const file = event.target.files[0];
       event.target.value = '';
       if (!file) return;
@@ -640,19 +640,37 @@
           alert("JSON 檔案中找不到名片資料");
           return;
         }
-        if (!confirm(`共讀取到 ${list.length} 筆舊名片資料，確定要一鍵匯入至 Google 試算表嗎？`)) return;
+        if (!confirm(`共讀取到 ${list.length} 筆舊名片資料，將自動分批上傳至 Google 雲端，確定開始嗎？`)) return;
 
         document.getElementById('settingsModal').classList.add('hidden');
-        showLoading(true, `正在匯入 ${list.length} 筆名片至 Google 試算表...`, "");
-        const res = await callGasApi({ action: 'import_batch', cards: list });
-        if (res.status === 'ok') {
-          alert(`成功匯入 ${res.count} 筆名片！`);
-          await loadCards(false);
-        } else {
-          alert("匯入失敗：" + res.message);
+
+        // 每批處理 20 筆，避免單次封包過大或 GAS 執行逾時
+        const BATCH_SIZE = 20;
+        let totalImported = 0;
+
+        for (let i = 0; i < list.length; i += BATCH_SIZE) {
+          const chunk = list.slice(i, i + BATCH_SIZE);
+          const currentEnd = Math.min(i + BATCH_SIZE, list.length);
+          const percent = Math.round((currentEnd / list.length) * 100);
+
+          showLoading(
+            true,
+            `正在分批匯入名片 (${currentEnd} / ${list.length} 筆 - ${percent}%)`,
+            "請保持螢幕開啟，系統正在將文字與名片影像寫入 Google 雲端..."
+          );
+
+          const res = await callGasApi({ action: 'import_batch', cards: chunk });
+          if (res.status !== 'ok') {
+            throw new Error(`第 ${i + 1}～${currentEnd} 批匯入失敗：${res.message}`);
+          }
+          totalImported += (res.count || chunk.length);
         }
+
+        alert(`全部完成！共成功匯入 ${totalImported} 筆名片！`);
+        await loadCards(false);
       } catch (e) {
-        alert("JSON 格式解析失敗：" + e.message);
+        alert("匯入中斷或失敗：" + e.message + "\n（已完成的批次已安全存入 Google 試算表，請先檢查試算表筆數）");
+        await loadCards(false);
       } finally {
         showLoading(false);
       }
