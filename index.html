@@ -2,7 +2,6 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <!-- iPhone 15 Pro Max 全螢幕滿版與安全區域設定 -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,12 +10,10 @@
 
   <title>SnapCard AI 名片辨識</title>
 
-  <!-- 完整保留你原本 GitHub 專案的 App Logo 與 Manifest，主畫面圖示完全不變 -->
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
 
-  <!-- Tailwind CSS 與 SheetJS (Excel .xlsx 匯出) -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -53,12 +50,10 @@
       padding-left: calc(var(--sal) + 16px);
       padding-right: calc(var(--sar) + 16px);
     }
-    /* 名片標準比例縮圖 */
     .card-thumb {
       aspect-ratio: 1.65 / 1;
       object-fit: cover;
     }
-    /* 隱藏分類橫向捲動條 */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -72,8 +67,8 @@
 
   <!-- ================= 設定區：請在此貼上你的 GAS 部署網址 ================= -->
   <script>
-    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwprNy3q0hCXVWiMpMwP6rhpLeymMSRL6ZdArCWtKRkHjw8haZh6MdjH_bRUzU29X0V/exec";
-    const DEFAULT_LICENSE_KEY = ""; // 若 GitHub 為 Public，建議留空並於 App 設定頁輸入專屬授權碼
+    const GAS_WEB_APP_URL = "請在這裡貼上你的_GAS_網頁應用程式網址";
+    const DEFAULT_LICENSE_KEY = "";
   </script>
 
   <!-- 頂部導覽列 -->
@@ -109,24 +104,19 @@
     </div>
 
     <!-- 分類快速篩選列 -->
-    <div id="categoryFilterBar" class="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs">
-      <!-- 由 JS 動態產生所有分類按鈕 -->
-    </div>
+    <div id="categoryFilterBar" class="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs"></div>
   </header>
 
-  <!-- 主內容區：名片清單（左側中型名片縮圖 + 右側文字資訊，依公司 A-Z 再中文排序） -->
+  <!-- 主內容區 -->
   <main class="app-main pt-3 min-h-screen">
     <div class="flex justify-between items-center mb-2.5 px-1">
       <span id="cardCountText" class="text-xs font-medium text-slate-500">載入名片庫中...</span>
       <span class="text-[11px] text-slate-400">點擊縮圖可放大</span>
     </div>
-
-    <div id="cardListContainer" class="space-y-2.5">
-      <!-- 名片卡片將動態渲染於此 -->
-    </div>
+    <div id="cardListContainer" class="space-y-2.5"></div>
   </main>
 
-  <!-- 底部操作列（不限方框直接拍照 / 相簿選取） -->
+  <!-- 底部操作列 -->
   <div class="app-bottom-bar fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pt-2.5 flex gap-3">
     <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelected(event)" />
     <input id="galleryInput" type="file" accept="image/*" class="hidden" onchange="handleImageSelected(event)" />
@@ -142,7 +132,66 @@
     </button>
   </div>
 
-  <!-- ================= 辨識中 Loading 遮罩 ================= -->
+  <!-- Loading 遮罩 -->
   <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center text-white p-6">
     <div class="w-14 h-14 border-4 border-blue-400 border-t-transparent rounded-full animate-spin mb-4"></div>
-    <p id="loadingTitle" class="text-lg
+    <p id="loadingTitle" class="text-lg font-bold text-center">AI 正在辨識並自動裁切名片...</p>
+    <p id="loadingSub" class="text-xs text-slate-300 mt-1.5 text-center">保留原始最高解析度，自動去背與轉正方向</p>
+  </div>
+
+  <!-- 編輯 / 確認儲存 Modal -->
+  <div id="editModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden" style="padding-bottom: var(--sab);">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h2 id="modalTitle" class="font-bold text-base text-slate-800">確認名片資訊</h2>
+        <button onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-slate-200/70 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3.5 flex-1 select-text">
+        <div id="previewImageBox" class="hidden bg-slate-100 rounded-xl p-2 border border-slate-200 flex flex-col items-center">
+          <img id="croppedPreviewImg" src="" alt="裁切後名片" onclick="openLightbox(this.src)" class="max-h-44 rounded-lg shadow-sm object-contain cursor-zoom-in" />
+          <span class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> 已自動去背裁切並保留原始解析度（點擊可放大）</span>
+        </div>
+
+        <input type="hidden" id="fieldId" />
+        <input type="hidden" id="fieldFileId" />
+        <input type="hidden" id="fieldImageUrl" />
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">姓名 *</label>
+            <input id="fieldName" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">分類標籤</label>
+            <input id="fieldCategory" type="text" list="categoryOptions" placeholder="例如：客戶、供應商..."
+              class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            <datalist id="categoryOptions"></datalist>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">部門</label>
+            <input id="fieldDepartment" type="text" placeholder="例如：營業一部、研發處" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">職稱</label>
+            <input id="fieldTitle" type="text" placeholder="例如：業務經理、協理" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-500">公司名稱</label>
+          <input id="fieldCompany" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">手機</label>
+            <input id="fieldMobile" type="tel" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate
