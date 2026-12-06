@@ -1,489 +1,760 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SnapCard AI - 專業人脈管家</title>
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="SnapCard">
-    <meta name="theme-color" content="#1e3a8a">
-    <link rel="manifest" href="./manifest.json">
-    <link rel="icon" type="image/png" href="./icon-192.png?v=3">
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=3">
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        body { background-color: #ffffff; color: #1e293b; margin: 0; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
-        .hide-scrollbar::-webkit-scrollbar { display: none; }
-        video { display: block; }
-        @keyframes scan { 0% { top: 0%; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
-        .scan-line { position: absolute; left: 0; width: 100%; height: 2px; background: #f97316; box-shadow: 0 0 10px #f97316; animation: scan 2s linear infinite; }
-        .splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99999; transition: opacity 0.5s ease-out; }
-    </style>
+  <meta charset="UTF-8" />
+  <!-- iPhone 15 Pro Max 全螢幕滿版與安全區域設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SnapCard AI" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <title>SnapCard AI 名片辨識</title>
+
+  <!-- 完整保留你原本 GitHub 專案的 App Logo 與 Manifest，主畫面圖示完全不變 -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+
+  <!-- Tailwind CSS 與 SheetJS (Excel .xlsx 匯出) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #f8fafc;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .app-header {
+      padding-top: calc(var(--sat) + 12px);
+      padding-left: calc(var(--sal) + 16px);
+      padding-right: calc(var(--sar) + 16px);
+    }
+    .app-main {
+      padding-bottom: calc(var(--sab) + 92px);
+      padding-left: calc(var(--sal) + 14px);
+      padding-right: calc(var(--sar) + 14px);
+    }
+    .app-bottom-bar {
+      padding-bottom: calc(var(--sab) + 12px);
+      padding-left: calc(var(--sal) + 16px);
+      padding-right: calc(var(--sar) + 16px);
+    }
+    /* 名片標準比例縮圖 */
+    .card-thumb {
+      aspect-ratio: 1.65 / 1;
+      object-fit: cover;
+    }
+  </style>
 </head>
-<body>
-    <div id="root">
-        <div class="splash-screen">
-            <div style="width: 120px; height: 120px; margin-bottom: 24px;">
-               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-                    <rect x="86" y="156" width="340" height="200" rx="20" fill="white"/>
-                    <circle cx="160" cy="256" r="35" fill="#e2e8f0"/>
-                    <rect x="230" y="240" width="140" height="16" rx="4" fill="#94a3b8"/>
-                    <rect x="230" y="270" width="100" height="12" rx="3" fill="#cbd5e1"/>
-                    <rect x="86" y="156" width="340" height="16" fill="#f97316" opacity="0.8">
-                        <animate attributeName="y" values="156;340;156" dur="2s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1; 0.45 0 0.55 1" />
-                    </rect>
-                </svg>
-            </div>
-            <h1 style="font-size: 32px; font-weight: 900; color: white; font-family: sans-serif; letter-spacing: 1px;">SnapCard</h1>
-            <p style="font-size: 14px; color: #cbd5e1; font-family: sans-serif; margin-top: 12px; letter-spacing: 2px; font-weight: 300;">每一次相遇都值得期待</p>
+<body class="text-slate-800 select-none">
+
+  <!-- ================= 設定區：請在此貼上你的 GAS 部署網址 ================= -->
+  <script>
+    const GAS_WEB_APP_URL = "請在這裡貼上你的_GAS_網頁應用程式網址";
+    const DEFAULT_LICENSE_KEY = "ADMIN-VIP-2026"; // 你的預設管理員授權碼，免手動輸入
+  </script>
+
+  <!-- 頂部導覽列 -->
+  <header class="app-header sticky top-0 z-30 bg-slate-900 text-white shadow-md pb-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <img src="./icon-192.png" alt="Logo" class="w-8 h-8 rounded-lg object-cover bg-white/10" onerror="this.style.display='none'" />
+        <div>
+          <h1 class="text-lg font-bold tracking-tight leading-none">SnapCard AI</h1>
+          <p id="syncStatus" class="text-[11px] text-emerald-400 mt-0.5 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> 雲端連線就緒
+          </p>
         </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openSettingsModal()" class="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="資料管理與匯出">
+          <i class="fa-solid fa-file-excel text-emerald-400"></i>
+        </button>
+        <button onclick="loadCards(true)" class="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="重新同步">
+          <i id="refreshIcon" class="fa-solid fa-rotate"></i>
+        </button>
+      </div>
     </div>
-    <script>
-        // External CDN scripts can emit opaque "Script error." events on iOS.
-        // Log diagnostics without destroying the mounted React app or user data.
-        window.addEventListener('error', function(event) {
-            console.error('SnapCard script error:', event.message, event.filename, event.lineno, event.colno, event.error || '');
-        });
-        window.addEventListener('unhandledrejection', function(event) {
-            console.error('SnapCard async error:', event.reason);
-        });
-    </script>
-    <script>
-        const { useState, useRef, useEffect, useMemo, Component } = React;
-        const e = React.createElement;
 
-        const safeLocalStorage = {
-            getItem: (key) => { try { return localStorage.getItem(key); } catch(err) { return null; } },
-            setItem: (key, value) => { try { localStorage.setItem(key, value); } catch(err) {} },
-            removeItem: (key) => { try { localStorage.removeItem(key); } catch(err) {} }
-        };
+    <!-- 搜尋列 -->
+    <div class="mt-3 relative">
+      <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+      <input id="searchInput" type="text" oninput="renderCardList()" placeholder="搜尋姓名、公司、職稱、電話或備註..."
+        class="w-full bg-slate-800 text-white placeholder-slate-400 text-sm rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 select-text" />
+      <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+        <i class="fa-solid fa-circle-xmark"></i>
+      </button>
+    </div>
+  </header>
 
-        const dbUtils = {
-            open: () => new Promise((res, rej) => { try { const r=indexedDB.open('SnapCardDB',1); r.onupgradeneeded=(ev)=>{const d=ev.target.result;if(!d.objectStoreNames.contains('cards'))d.createObjectStore('cards',{keyPath:'id'});}; r.onsuccess=(ev)=>res(ev.target.result); r.onerror=(ev)=>rej(ev.target.error); } catch(err){rej(err);} }),
-            getAll: async () => { const db=await dbUtils.open(); return new Promise((res, rej)=>{ const tx=db.transaction(['cards'],'readonly'); const req=tx.objectStore('cards').getAll(); req.onsuccess=()=>res(req.result); req.onerror=()=>rej(req.error); }); },
-            put: async (card) => { const db=await dbUtils.open(); return new Promise((res, rej)=>{ const tx=db.transaction(['cards'],'readwrite'); const req=tx.objectStore('cards').put(card); req.onsuccess=()=>res(req.result); req.onerror=()=>rej(req.error); }); },
-            delete: async (id) => { const db=await dbUtils.open(); return new Promise((res, rej)=>{ const tx=db.transaction(['cards'],'readwrite'); const req=tx.objectStore('cards').delete(id); req.onsuccess=()=>res(); req.onerror=()=>rej(req.error); }); },
-            clear: async () => { const db=await dbUtils.open(); return new Promise((res, rej)=>{ const tx=db.transaction(['cards'],'readwrite'); const req=tx.objectStore('cards').clear(); req.onsuccess=()=>res(); req.onerror=()=>rej(req.error); }); }
-        };
+  <!-- 主內容區：名片清單（左側中型名片縮圖 + 右側文字資訊） -->
+  <main class="app-main pt-3 min-h-screen">
+    <div class="flex justify-between items-center mb-2.5 px-1">
+      <span id="cardCountText" class="text-xs font-medium text-slate-500">載入名片庫中...</span>
+      <span class="text-[11px] text-slate-400">點擊名片圖可放大檢視</span>
+    </div>
 
-        class ErrorBoundary extends Component {
-            constructor(p){super(p);this.state={hasError:false,error:null};} 
-            static getDerivedStateFromError(err){return{hasError:true,error:err};}
-            render(){ if(this.state.hasError)return e('div', {className: "h-screen flex flex-col items-center justify-center p-4 text-red-600"}, e('h3', null, 'App 發生錯誤'), e('p', {className: "text-xs mb-4"}, this.state.error?.message), e('button', {onClick:()=>{window.location.reload()}, className: "bg-gray-200 px-4 py-2 rounded"}, '重新整理')); return this.props.children; }
-        }
+    <div id="cardListContainer" class="space-y-2.5">
+      <!-- 名片卡片將動態渲染於此 -->
+    </div>
+  </main>
 
-        const Icon = ({ name, size = 20, className = "" }) => {
-            const ref = useRef(null);
-            useEffect(() => {
-                if (!ref.current || !window.lucide) return;
-                const container = ref.current; container.innerHTML = '';
-                const i = document.createElement('i'); i.setAttribute('data-lucide', name);
-                if(className) { className.split(' ').forEach(cls => { if(cls) i.classList.add(cls); }); }
-                container.appendChild(i);
-                window.lucide.createIcons({ root: container, attrs: { width: size, height: size, class: className } });
-            }, [name, size, className]);
-            return e('span', { ref: ref, style: { display: 'inline-flex', alignItems: 'center' } });
-        };
+  <!-- 底部操作列（不限方框直接拍照 / 相簿選取） -->
+  <div class="app-bottom-bar fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pt-2.5 flex gap-3">
+    <!-- 隱藏的原生檔案輸入框（不限方框，直接呼叫 iPhone 最高解析度相機） -->
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelected(event)" />
+    <input id="galleryInput" type="file" accept="image/*" class="hidden" onchange="handleImageSelected(event)" />
 
-        const compressImage = (file) => new Promise((res,rej)=>{
-            if(!file)return rej("No file"); const u=URL.createObjectURL(file); const i=new Image(); i.src=u;
-            i.onload=()=>{ URL.revokeObjectURL(u); const c=document.createElement('canvas'); const m=2400; let w=i.width,h=i.height; if(w>h){if(w>m){h*=m/w;w=m;}}else{if(h>m){w*=m/h;h=m;}} c.width=w; c.height=h; const ctx=c.getContext('2d'); ctx.drawImage(i,0,0,w,h); res(c.toDataURL('image/jpeg',0.92)); }; i.onerror=rej;
-        });
+    <button onclick="document.getElementById('galleryInput').click()"
+      class="flex-none px-4 py-3.5 rounded-2xl bg-slate-100 active:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition">
+      <i class="fa-regular fa-images text-base"></i> 相簿
+    </button>
 
-        const CameraScanner = ({onCapture,onCancel}) => {
-            const videoRef = useRef(null), streamRef = useRef(null);
-            const [preview,setPreview] = useState(null), [error,setError] = useState(""), [cameraReady,setCameraReady] = useState(false), [fallback,setFallback] = useState(false);
-            useEffect(() => {
-                let active = true;
-                (async () => {
-                    try {
-                        if (!navigator.mediaDevices?.getUserMedia) throw new Error("此瀏覽器不支援即時相機");
-                        const stream = await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160}}});
-                        if (!active) { stream.getTracks().forEach(track=>track.stop()); return; }
-                        streamRef.current = stream;
-                        if (videoRef.current) { videoRef.current.srcObject=stream; await videoRef.current.play(); if(active)setCameraReady(true); }
-                    } catch(err) { if(active){setFallback(true);setError("無法開啟即時相機，請檢查 Safari 相機權限後重試。");} }
-                })();
-                return () => {active=false;streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;};
-            },[]);
-            const captureFrame = () => {
-                const video=videoRef.current;
-                if(!video?.videoWidth||!video?.videoHeight){setError("相機尚未準備好");return;}
-                const canvas=document.createElement("canvas"),ratio=1.6,max=2400;
-                const sw=Math.min(video.videoWidth,video.videoHeight*ratio),sh=sw/ratio;
-                const sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2,scale=Math.min(1,max/sw);
-                canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
-                canvas.getContext("2d").drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-                setPreview(canvas.toDataURL("image/jpeg",0.92));setError("");
-            };
-            return e('div',{className:"fixed inset-0 z-50 bg-white flex flex-col p-4"},
-                e('h2',{className:"text-xl font-bold text-slate-900 mb-2"},"拍攝名片"),
-                e('p',{className:"text-sm text-slate-500 mb-4"},"將名片橫向對準取景框，拍攝後確認再辨識。"),
-                e('div',{className:"flex-1 min-h-0 flex items-center justify-center bg-slate-100 rounded-2xl px-2"},
-                    e('div',{className:"w-full max-w-lg aspect-[1.6/1] relative overflow-hidden rounded-xl bg-slate-900 border-4 border-blue-900 shadow-lg"},
-                        e('video',{ref:videoRef,autoPlay:true,muted:true,playsInline:true,className:"absolute inset-0 w-full h-full object-cover",style:{display:preview||fallback?"none":"block",zIndex:1}}),
-                        preview ? e('img',{src:preview,className:"absolute inset-0 w-full h-full object-contain",style:{zIndex:2}}) :
-                        !fallback && e('div',{className:"absolute inset-0 pointer-events-none border-2 border-white/80 rounded-lg",style:{zIndex:3}},
-                            e('span',{className:"absolute bottom-2 left-0 right-0 text-center text-white text-sm font-bold drop-shadow-lg"},"讓名片充滿整個橫式框")
-                        ),
-                        fallback && !preview && e('p',{className:"absolute inset-0 flex items-center justify-center text-white text-center px-6"},"請確認相機權限並重新開啟掃描")
-                    )
-                ),
-                error && e('p',{className:"text-amber-700 text-sm mt-3"},error),
-                e('div',{className:"flex flex-wrap gap-2 mt-5"},
-                    e('button',{onClick:onCancel,className:"flex-1 min-w-20 py-3 rounded-xl bg-slate-100 text-slate-700"},"取消"),
-                    preview ? e('button',{onClick:()=>{setPreview(null);setError("");},className:"flex-1 min-w-20 py-3 rounded-xl border border-slate-300"},"重新拍照") :
-                    !fallback && e('button',{onClick:captureFrame,disabled:!cameraReady,className:"flex-1 min-w-20 py-3 rounded-xl bg-blue-900 text-white disabled:opacity-50"},"拍照"),
-                    preview && e('button',{onClick:()=>onCapture(preview),className:"flex-1 min-w-20 py-3 rounded-xl bg-blue-900 text-white"},"確認辨識")
-                )
-            );
-        };
+    <button onclick="document.getElementById('cameraInput').click()"
+      class="flex-1 py-3.5 rounded-2xl bg-blue-600 active:bg-blue-700 text-white font-bold text-base shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2.5 transition">
+      <i class="fa-solid fa-camera text-lg"></i> 拍攝名片（自動去背裁切）
+    </button>
+  </div>
 
-        function App() {
-            const [showSplash, setShowSplash] = useState(true); const [view, setView] = useState("home");
-            const [cards, setCards] = useState([]); const [isLoadingDB, setIsLoadingDB] = useState(true);
-            const [capturedImage, setCapturedImage] = useState(null); const [backImage, setBackImage] = useState(null); 
-            const [currentAvatar, setCurrentAvatar] = useState(null); const [additionalImage, setAdditionalImage] = useState(null);
-            const [isProcessing, setIsProcessing] = useState(false); const [resultData, setResultData] = useState({}); 
-            const [currentCardId, setCurrentCardId] = useState(null); const [filterCategory, setFilterCategory] = useState("全部");
-            const [searchQuery, setSearchQuery] = useState(""); const [apiKey, setApiKey] = useState("");
-            const [selectedModel, setSelectedModel] = useState(""); const [availableModels, setAvailableModels] = useState([]);
-            const [testStatus, setTestStatus] = useState("idle"); const [testMessage, setTestMessage] = useState("");
-            const [statusMsg, setStatusMsg] = useState(""); const [error, setError] = useState(null);
-            const randomInputName = useMemo(() => `s_${Math.random().toString(36).slice(2)}`, []);
+  <!-- ================= 辨識中 Loading 遮罩 ================= -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center text-white p-6">
+    <div class="w-14 h-14 border-4 border-blue-400 border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p id="loadingTitle" class="text-lg font-bold">AI 正在辨識並自動裁切名片...</p>
+    <p id="loadingSub" class="text-xs text-slate-300 mt-1.5 text-center">保留原始最高解析度，自動去背與轉正方向</p>
+  </div>
 
-            useEffect(() => { safeLocalStorage.removeItem("snapcard_api_key"); setTimeout(() => setShowSplash(false), 2000); }, []);
-            useEffect(() => { const l=async()=>{ try{const d=await dbUtils.getAll(); setCards(sortCardsList(d));}catch(err){} }; l(); }, []);
-            useEffect(() => { setTimeout(() => window.lucide?.createIcons(), 100); }, [view, cards, resultData]);
+  <!-- ================= 編輯 / 確認儲存 Modal ================= -->
+  <div id="editModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden" style="padding-bottom: var(--sab);">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h2 id="modalTitle" class="font-bold text-base text-slate-800">確認名片資訊</h2>
+        <button onclick="closeEditModal()" class="w-8 h-8 rounded-full bg-slate-200/70 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
 
-            const startScanFlow = () => { if (!apiKey) { setView("settings"); return; } setView("scan"); };
-            const handleManualAdd = () => { setResultData({ category: "工作-客戶" }); setCapturedImage(null); setBackImage(null); setCurrentAvatar(null); setAdditionalImage(null); setCurrentCardId(null); setView("result"); };
-            const handleManualEdit = (card) => { setResultData(card); setCapturedImage(card.image); setBackImage(card.backImage); setCurrentAvatar(card.avatar); setAdditionalImage(card.additionalImage); setCurrentCardId(card.id); setView("result"); };
-            const handleImageUpload = async (ev, setter) => { if (ev.target.files[0]) { try { const b = await compressImage(ev.target.files[0]); setter(b); } catch(err) { alert("圖片處理失敗"); } } };
-            const clearApiKey = () => { setApiKey(""); safeLocalStorage.removeItem("snapcard_api_key"); setTestStatus("idle"); setTestMessage(""); setAvailableModels([]); setSelectedModel(""); };
-            const sanitizeKey = (k) => k.trim().replace(/[\r\n\s]/g, '');
+      <div class="p-4 overflow-y-auto space-y-3.5 flex-1 select-text">
+        <!-- 自動裁切後的無損名片預覽 -->
+        <div id="previewImageBox" class="hidden bg-slate-100 rounded-xl p-2 border border-slate-200 flex flex-col items-center">
+          <img id="croppedPreviewImg" src="" alt="裁切後名片" onclick="openLightbox(this.src)" class="max-h-44 rounded-lg shadow-sm object-contain cursor-zoom-in" />
+          <span class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> 已自動去背裁切並保留原始解析度（點擊可放大）</span>
+        </div>
 
-            const fetchWithRetry = async (url, options) => {
-                const delays = [1000, 2000]; 
-                for (let i = 0; i <= delays.length; i++) {
-                    try {
-                        const res = await fetch(url, options); if (res.status === 429) return res; 
-                        if (!res.ok && res.status >= 500 && i < delays.length) { await new Promise(r => setTimeout(r, delays[i])); continue; }
-                        return res; 
-                    } catch (err) { if (i === delays.length) throw err; await new Promise(r => setTimeout(r, delays[i])); }
-                }
-            };
+        <input type="hidden" id="fieldId" />
+        <input type="hidden" id="fieldFileId" />
+        <input type="hidden" id="fieldImageUrl" />
 
-            const getUsableModels = async (cleanKey) => {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
-                const res = await fetchWithRetry(url, { method: 'GET' });
-                if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(`[${res.status}] ${err.error?.message || res.statusText}`); }
-                const data = await res.json();
-                const usable = data.models.filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("1.5")).map(m => m.name.replace("models/", ""));
-                if (usable.length === 0) throw new Error("此 Key 無法存取 Gemini 2.0/3.0 模型");
-                return usable;
-            };
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">姓名 *</label>
+            <input id="fieldName" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">職稱</label>
+            <input id="fieldTitle" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
 
-            const fetchModelsAndTest = async () => {
-                if(!apiKey) return setTestMessage("請輸入 Key");
-                setTestStatus("testing"); setTestMessage("正在查詢您的授權模型...");
-                try {
-                    const cleanKey = sanitizeKey(apiKey); const usableModels = await getUsableModels(cleanKey);
-                    setAvailableModels(usableModels); let bestModel = usableModels.find(m => m.includes("gemini-3.0")) || usableModels.find(m => m.includes("gemini-2.0")) || usableModels[0];
-                    setSelectedModel(bestModel); setTestStatus("success"); setTestMessage(`驗證成功！已自動偵測最新模型：${bestModel}`);
-                } catch(err) { setTestStatus("error"); setTestMessage(`失敗: ${err.message}`); }
-            };
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="text-xs font-semibold text-slate-500">公司名稱</label>
+            <input id="fieldCompany" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">部門</label>
+            <input id="fieldDepartment" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
 
-            const analyze = async (base64) => {
-                setIsProcessing(true); setError(null);
-                if (!apiKey) { setError("請先設定 API Key"); setView("settings"); setIsProcessing(false); return; }
-                const cleanKey = sanitizeKey(apiKey); let actualModels = availableModels;
-                try {
-                    if (actualModels.length === 0) {
-                        setStatusMsg("正在向 Google 確認授權模型..."); actualModels = await getUsableModels(cleanKey); setAvailableModels(actualModels);
-                        let bestModel = actualModels.find(m => m.includes("gemini-3.0")) || actualModels.find(m => m.includes("gemini-2.0")) || actualModels[0];
-                        setSelectedModel(bestModel);
-                    }
-                    let modelsToTry = []; const target = selectedModel || actualModels.find(m => m.includes("gemini-3.0")) || actualModels.find(m => m.includes("gemini-2.0")) || actualModels[0];
-                    if (target && actualModels.includes(target)) modelsToTry.push(target);
-                    const sorted = [...actualModels].sort((a,b)=>(b.includes("3.0")?3:b.includes("2.0")?2:0)-(a.includes("3.0")?3:a.includes("2.0")?2:0));
-                    sorted.forEach(m=>{if(!modelsToTry.includes(m)) modelsToTry.push(m)});
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">手機</label>
+            <input id="fieldMobile" type="tel" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">公司市話</label>
+            <input id="fieldPhone" type="tel" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
 
-                    let lastError = "", successJson = null;
-                    const prompt = `分析名片回傳JSON:{"name":"","jobTitle":"","company":"","mobile":"","tel":"","fax":"","email":"","address":"","category":"工作-客戶","note":""}。規則:1.分mobile/tel/fax 2.company合併中英 3.category[工作-客戶,工作-廠商,家人,朋友]。無Markdown。`;
-                    const imagePart = { inlineData: { mimeType: "image/jpeg", data: base64.split(',')[1] } };
+        <div>
+          <label class="text-xs font-semibold text-slate-500">Email</label>
+          <input id="fieldEmail" type="email" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
 
-                    for (const model of modelsToTry) {
-                        setStatusMsg(`AI 辨識中 (${model})...`);
-                        try {
-                            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${cleanKey}`;
-                            const res = await fetchWithRetry(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, imagePart] }] }) });
-                            if (!res.ok) {
-                                const err = await res.json().catch(()=>({})); const msg = err.error?.message || res.statusText;
-                                if (res.status === 400 && (msg.includes("API key") || msg.includes("INVALID_ARGUMENT"))) throw new Error("API Key 無效");
-                                lastError = `[${res.status}] ${msg}`; continue; 
-                            }
-                            const json = await res.json(); let text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-                            if(!text) { lastError = "模型回傳空白內容"; continue; }
-                            text = text.replace(/```json|```/g, '').trim(); const start = text.indexOf('{'), end = text.lastIndexOf('}');
-                            successJson = JSON.parse(text.substring(start, end + 1)); break; 
-                        } catch(err) { if (err.message.includes("API Key")) throw err; lastError = err.message; }
-                    }
-                    if (!successJson) throw new Error(`連線失敗 (${lastError})`);
-                    setResultData(successJson || { category: "工作-客戶" }); setBackImage(null); setAdditionalImage(null); setCurrentAvatar(null); setCurrentCardId(null); setView("result");
-                } catch(err) { setError(`辨識失敗: ${err.message}`); setView("home"); } finally { setIsProcessing(false); }
-            };
+        <div>
+          <label class="text-xs font-semibold text-slate-500">公司地址</label>
+          <input id="fieldAddress" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
 
-            const normalizeDuplicateText = v => String(v||"").normalize("NFKC").trim().replace(/\\s+/g," ").toLocaleLowerCase();
-            const normalizeDuplicateEmail = v => String(v||"").trim().toLocaleLowerCase();
-            const findDuplicateCards = data => cards.filter(old => {
-                if(currentCardId != null && String(old.id)===String(currentCardId)) return false;
-                const emailMatch = normalizeDuplicateEmail(data.email) && normalizeDuplicateEmail(data.email)===normalizeDuplicateEmail(old.email);
-                const companyNameMatch = normalizeDuplicateText(data.company) && normalizeDuplicateText(data.name)
-                    && normalizeDuplicateText(data.company)===normalizeDuplicateText(old.company)
-                    && normalizeDuplicateText(data.name)===normalizeDuplicateText(old.name);
-                return emailMatch || companyNameMatch;
-            });
-            const saveCard = async () => {
-                const duplicates=findDuplicateCards(resultData);
-                if(duplicates.length){
-                    const display=duplicates.slice(0,3).map(d=>[d.company,d.name,d.email].filter(Boolean).join(" / ")).join("\\n");
-                    const message="發現 "+duplicates.length+" 筆可能重複的名片：\\n"+display+"\\n\\n按「確定」仍然新增這張名片；按「取消」返回檢查。\\n不會覆蓋或刪除舊資料。";
-                    if(!window.confirm(message)) return;
-                }
-                const newData = { id: currentCardId || Date.now(), ...resultData, image: capturedImage, backImage: backImage, avatar: currentAvatar, additionalImage: additionalImage, category: resultData.category||"工作-客戶" };
-                await dbUtils.put(newData); const d = await dbUtils.getAll(); setCards(sortCardsList(d)); setView("home");
-            };
-            const handleDeleteCard = async (id, ev) => { ev.stopPropagation(); if(confirm("刪除?")) { await dbUtils.delete(id); setCards(prev => prev.filter(c => c.id !== id)); } };
-            const sortCardsList = (cardsArray) => {
-                return [...cardsArray].sort((a, b) => {
-                    const compA = (a.company || "").toString().toLowerCase(); const compB = (b.company || "").toString().toLowerCase();
-                    if (compA < compB) return -1; if (compA > compB) return 1;
-                    const nameA = (a.name || "").toString().toLowerCase(); const nameB = (b.name || "").toString().toLowerCase();
-                    if (nameA < nameB) return -1; if (nameA > nameB) return 1;
-                    return b.id - a.id;
-                });
-            };
-            const downloadSingleVcf = () => {
-                const card = resultData;
-                const value = v => String(v == null ? "" : v).trim();
-                const escapeVcf = v => value(v).replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
-                const name = value(card.name) || "未命名";
-                const company = value(card.company);
-                let family = "", given = name;
-                if (/^[\u3400-\u9fff]{2,4}$/.test(name)) {
-                    const compounds = ["歐陽","司馬","上官","諸葛","夏侯","司徒","皇甫","尉遲","公孫","慕容","令狐","長孫"];
-                    const len = compounds.some(s => name.startsWith(s)) ? 2 : 1;
-                    family = name.slice(0,len); given = name.slice(len);
-                } else if (/^[A-Za-z][A-Za-z .'-]*$/.test(name) && name.trim().includes(" ")) {
-                    const parts = name.trim().split(/\s+/); family = parts.pop(); given = parts.join(" ");
-                }
-                const rows = ["BEGIN:VCARD","VERSION:3.0",
-                    "N:" + [family,given,"","",""].map(escapeVcf).join(";"),
-                    "FN:" + escapeVcf(name),
-                    "X-PHONETIC-FIRST-NAME:" + escapeVcf(given),
-                    "X-PHONETIC-LAST-NAME:" + escapeVcf(family)
-                ];
-                if (company) rows.push("ORG:" + escapeVcf(company));
-                // 職稱只放在附註，不輸出 TITLE 欄位。
-                if (value(card.mobile)) rows.push("TEL;TYPE=CELL:" + escapeVcf(card.mobile));
-                if (value(card.tel)) rows.push("TEL;TYPE=WORK:" + escapeVcf(card.tel));
-                if (value(card.fax)) rows.push("TEL;TYPE=WORK,FAX:" + escapeVcf(card.fax));
-                if (value(card.email)) rows.push("EMAIL;TYPE=INTERNET,WORK:" + escapeVcf(card.email));
-                if (value(card.address)) rows.push("ADR;TYPE=WORK:;;" + escapeVcf(card.address) + ";;;;");
-                const notes = [];
-                if (value(card.jobTitle)) notes.push("職稱：" + value(card.jobTitle));
-                if (value(card.category)) notes.push("分類：" + value(card.category));
-                if (value(card.note)) notes.push(value(card.note));
-                if (notes.length) rows.push("NOTE:" + escapeVcf(notes.join("\n")));
-                rows.push("END:VCARD");
-                const vcf = rows.join("\r\n") + "\r\n";
-                const blob = new Blob([vcf], {type:"text/vcard;charset=utf-8"});
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.download = (name.replace(/[\\/:*?"<>|]/g,"_") || "聯絡人") + ".vcf";
-                a.href = url; document.body.appendChild(a); a.click(); a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 60000);
-            };
-            const exportData = () => { const blob = new Blob([JSON.stringify(cards,null,2)], {type:"application/json"}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = "snapcard_backup.json"; a.click(); };
-            const handleImportBackup = (ev) => { 
-                const file = ev.target.files[0]; if(!file) return; const r = new FileReader(); 
-                r.onload=async(e)=> { try { const d = JSON.parse(e.target.result); for(const c of d) await dbUtils.put(c); const all = await dbUtils.getAll(); setCards(sortCardsList(all)); alert("匯入成功"); } catch(err){alert("格式錯誤");} };
-                r.readAsText(file); ev.target.value=''; 
-            };
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-500">網站</label>
+            <input id="fieldWebsite" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-500">統一編號</label>
+            <input id="fieldTaxId" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
 
-            const baseModels = ["gemini-3.0-flash", "gemini-3.0-pro", "gemini-2.0-flash", "gemini-2.0-flash-exp"];
-            const dropdownModels = [...new Set([...baseModels, ...availableModels])].filter(m => !m.includes("1.5"));
+        <div>
+          <label class="text-xs font-semibold text-slate-500">備註</label>
+          <textarea id="fieldNotes" rows="2" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+        </div>
+      </div>
 
-            if (showSplash) {
-                return e('div', {className: "fixed inset-0 bg-[#1e3a8a] z-[9999] flex flex-col items-center justify-center", style: {background: 'linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%)'}},
-                    e('div', {style: { width: '120px', height: '120px', marginBottom: '24px' }},
-                        e('svg', {xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 512 512", fill: "none"},
-                            e('rect', {x: "86", y: "156", width: "340", height: "200", rx: "20", fill: "white"}),
-                            e('circle', {cx: "160", cy: "256", r: "35", fill: "#e2e8f0"}),
-                            e('rect', {x: "230", y: "240", width: "140", height: "16", rx: "4", fill: "#94a3b8"}),
-                            e('rect', {x: "230", y: "270", width: "100", height: "12", rx: "3", fill: "#cbd5e1"}),
-                            e('rect', {x: "86", y: "156", width: "340", height: "16", fill: "#f97316", opacity: "0.8"},
-                                e('animate', {attributeName: "y", values: "156;340;156", dur: "2s", repeatCount: "indefinite", calcMode: "spline", keySplines: "0.45 0 0.55 1; 0.45 0 0.55 1"})
-                            )
-                        )
-                    ),
-                    e('h1', {style: {fontSize: '32px', fontWeight: '900', color: 'white', fontFamily: 'sans-serif', letterSpacing: '1px'}}, "SnapCard"),
-                    e('p', {style: {fontSize: '14px', color: '#cbd5e1', fontFamily: 'sans-serif', marginTop: '12px', letterSpacing: '2px', fontWeight: 300}}, "每一次相遇都值得期待")
-                );
-            }
+      <div class="p-4 border-t border-slate-100 bg-white flex gap-2.5">
+        <button id="deleteCardBtn" onclick="deleteCurrentCard()" class="hidden px-4 py-3 rounded-xl bg-red-50 text-red-600 font-semibold text-sm">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+        <button onclick="closeEditModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">取消</button>
+        <button onclick="attemptSaveCard()" class="flex-[2] py-3 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-md">
+          <i class="fa-solid fa-cloud-arrow-up mr-1"></i> 儲存並備份至 Google
+        </button>
+      </div>
+    </div>
+  </div>
 
-            return e('div', {className: "max-w-md mx-auto h-screen bg-[#f8fafc] flex flex-col font-sans border-x border-stone-100 relative"},
-                e('header', {className: "px-6 pt-12 pb-5 bg-[#f8fafc] flex justify-between items-center z-10"},
-                    e('div',null,e('div',{className:"text-[10px] tracking-[0.3em] font-semibold text-stone-400 mb-1"},"YOUR NETWORK"),e('h1',{className:"text-[27px] font-semibold text-[#1e293b] tracking-tight leading-none"},"SnapCard",e('span',{className:"text-[#f97316]"},"."))),
-                    e('button', {onClick: () => setView("settings"),className:"w-11 h-11 bg-white rounded-2xl border border-stone-200 flex items-center justify-center shadow-sm",title:"設定"}, e(Icon, {name: "settings", className: "text-stone-600"}))
-                ),
-                e('main', {className: "flex-1 overflow-y-auto px-5 pb-5 pt-2 relative"},
-                    error && e('div', {className: "bg-red-100 text-red-600 p-3 rounded-lg mb-4 text-xs font-bold break-all"}, error),
-                    
-                    view === "home" && e('div', {className: "space-y-5"},
-                        e('div',{className:"bg-[#1e3a8a] rounded-[28px] p-6 text-white relative overflow-hidden shadow-lg shadow-stone-200"},
-                            e('div',{className:"pointer-events-none absolute -right-10 -top-16 w-48 h-48 rounded-full border border-white/10"}),
-                            e('div',{className:"pointer-events-none absolute right-4 bottom-[-55px] w-40 h-40 rounded-full border border-white/10"}),
-                            e('div',{className:"pointer-events-none absolute top-5 right-5 w-2 h-2 rounded-full bg-orange-400"}),
-                            e('div',{className:"text-xs tracking-[0.2em] text-[#fed7aa] font-semibold mb-4"},"SNAPCARD · BUSINESS NETWORK"),
-                            e('div',{className:"text-4xl font-semibold tracking-tight mb-1"},String(cards.length).padStart(2,"0")),
-                            e('div',{className:"text-sm text-white/70 mb-6"},"已收藏的商務人脈"),
-                            e('div',{className:"relative z-10 grid grid-cols-2 gap-3"},
-                                e('button',{onClick:startScanFlow,className:"bg-white text-[#1e3a8a] rounded-2xl py-3.5 flex items-center justify-center gap-2 font-semibold shadow-sm"},
-                                    e(Icon,{name:"scan-line",size:19}),"掃描名片"),
-                                e('button',{type:"button",onClick:handleManualAdd,className:"bg-white text-[#1e3a8a] border border-white/60 rounded-2xl py-3.5 flex items-center justify-center gap-2 font-semibold shadow-sm"},
-                                    e(Icon,{name:"pen-tool",size:18}),"手動輸入")
-                            )
-                        ),
-                        e('div',{className:"flex items-end justify-between pt-1"},
-                            e('div',null,e('div',{className:"text-[11px] uppercase tracking-[0.2em] text-slate-400 mb-1"},"CONTACT DIRECTORY"),e('h2',{className:"text-xl font-semibold tracking-tight text-[#1e293b]"},"我的名片")),
-                            e('span',{className:"text-xs text-slate-500 bg-white border border-slate-200 rounded-full px-3 py-1.5"},cards.length+" 位聯絡人")
-                        ),
-                        !apiKey && e('div', {onClick:()=>setView("settings"), className: "bg-blue-50 p-4 rounded-xl text-blue-600 text-center text-sm font-bold cursor-pointer animate-pulse"}, "👉 請先設定 API Key"),
-                        e('div', {className: "relative"},
-                            e('div', {className: "absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"}, e(Icon, {name: "search", size: 16})),
-                            e('input', {type: "text", placeholder: "搜尋姓名、公司或職稱", className: "w-full bg-white border border-stone-200 rounded-2xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200", value: searchQuery, onChange: ev=>setSearchQuery(ev.target.value)}),
-                            searchQuery && e('button', {onClick:()=>setSearchQuery(""), className: "absolute right-3 top-1/2 -translate-y-1/2"}, e(Icon, {name: "x", size: 14}))
-                        ),
-                        e('div', {className: "flex gap-2 overflow-x-auto pb-2 hide-scrollbar"},
-                            ["全部", "工作-客戶", "工作-廠商", "家人", "朋友"].map(c => e('button', {key: c, onClick:()=>setFilterCategory(c), className: `px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${filterCategory===c?"bg-blue-900 text-white":"bg-white text-gray-500 border border-stone-200"}`}, c))
-                        ),
-                        cards.filter(c => (filterCategory==="全部" || c.category===filterCategory) && (!searchQuery || ([c.name,c.company,c.jobTitle,c.email].some(v => String(v||"").toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))))).map(c => 
-                            e('div', {key: c.id, onClick:()=>handleManualEdit(c), className: "bg-white rounded-[20px] p-4 border border-slate-200 flex items-center gap-4 shadow-[0_5px_20px_rgba(30,58,138,0.04)]"},
-                                c.avatar ? e('img', {src: c.avatar, className: "w-12 h-12 rounded-full object-cover"}) : e('div', {className: "w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-800 font-semibold"}, c.name?.[0]),
-                                e('div', {className: "flex-1 min-w-0"},
-                                    e('div', {className: "font-semibold text-[#1e293b] truncate text-base"}, c.company || "未填公司"),
-                                    e('div', {className: "text-sm text-slate-500 truncate mt-1"}, [c.name,c.jobTitle].filter(Boolean).join(" · "))
-                                ),
-                                e('button', {onClick: (ev)=>handleDeleteCard(c.id,ev), className: "p-2 text-stone-300 hover:text-red-500"}, e(Icon, {name: "trash-2", size: 16}))
-                            )
-                        ),
-                        cards.length===0 && e('div',{className:"text-center py-12 text-stone-400 text-sm"},"還沒有名片，點選上方「掃描新名片」開始收藏。"),
-                         e('div', {className: "h-8"})
-                    ),
+  <!-- ================= 重複名片提示 Modal ================= -->
+  <div id="duplicateModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-5">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl mb-3">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 class="font-bold text-lg text-slate-800">發現重複的聯絡人資料</h3>
+      <p id="duplicateDesc" class="text-sm text-slate-600 mt-1.5 leading-relaxed"></p>
+      <div class="mt-5 space-y-2">
+        <button onclick="confirmSaveWithMode('overwrite')" class="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-sm">
+          更新覆蓋舊資料
+        </button>
+        <button onclick="confirmSaveWithMode('new')" class="w-full py-3 rounded-xl bg-slate-100 text-slate-800 font-semibold text-sm">
+          保留為兩筆不同資料
+        </button>
+        <button onclick="document.getElementById('duplicateModal').classList.add('hidden')" class="w-full py-2 text-xs text-slate-400">
+          返回編輯
+        </button>
+      </div>
+    </div>
+  </div>
 
-                    view === "settings" && e('div', {className: "space-y-6"},
-                        e('div', {className: "bg-white p-5 rounded-2xl shadow-sm border border-gray-100"},
-                            e('h3', {className: "font-bold text-lg mb-4 flex items-center gap-2"}, e(Icon, {name: "key", className: "text-blue-500"}), " API 設定"),
-                            e('div', {style:{height:0,overflow:'hidden'}}, e('input', {type:"text"}), e('input', {type:"password"})),
-                            e('div', {className: "relative mb-2"},
-                                e('label', {className: "text-xs text-gray-500 block mb-1"}, "Google API Key"),
-                                e('input', {type: "password", autoComplete: "new-password", readOnly: true, onFocus: ev=>ev.target.removeAttribute('readonly'), name: randomInputName, value: apiKey, onChange: ev=>{setApiKey(ev.target.value);}, className: "w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm pr-10 focus:outline-none focus:ring-2 focus:ring-blue-100", placeholder: "AIzaSy..."}),
-                                apiKey && e('button', {onClick: clearApiKey, className: "absolute right-3 top-8 text-gray-400 hover:text-red-500"}, e(Icon, {name: "x", size: 16}))
-                            ),
-                            e('p', {className: "text-[10px] text-gray-400 mb-4 ml-1"}, "✨ 貼上 Key 即可直接返回首頁掃描，無需點擊測試"),
-                            availableModels.length > 0 && e('div', {className: "mb-4"},
-                                e('label', {className: "text-xs text-gray-500 block mb-1"}, "鎖定模型 (推薦 gemini-2.0)"),
-                                e('select', {value: selectedModel, onChange: ev=>setSelectedModel(ev.target.value), className: "w-full bg-blue-50 border border-blue-200 text-blue-700 rounded-lg p-3 text-sm focus:outline-none"},
-                                    dropdownModels.map(m => e('option', {key: m, value: m}, m))
-                                )
-                            ),
-                            e('div', {className: "flex gap-2"},
-                                e('button', {onClick: fetchModelsAndTest, disabled: testStatus==="testing", className: `flex-1 py-2 rounded-lg text-sm font-bold ${testStatus==="success"?"bg-blue-100 text-blue-700":testStatus==="error"?"bg-red-100 text-red-700":"bg-blue-100 text-blue-700"}`}, testStatus==="testing"?"偵測中...":testStatus==="success"?"偵測成功":"偵測可用模型清單"),
-                                e('button', {onClick: ()=>window.open("https://aistudio.google.com/app/apikey"), className: "flex-1 bg-gray-100 text-gray-600 py-2 rounded-lg text-sm font-bold"}, "取得 Key")
-                            ),
-                            testMessage && e('div', {className: `text-xs mt-2 p-2 rounded ${testStatus==="error"?"text-red-600 bg-red-50":"text-blue-700 bg-blue-50"}`}, testMessage)
-                        ),
-                        e('div', {className: "bg-white p-5 rounded-2xl shadow-sm border border-gray-100"},
-                            e('h3', {className: "font-bold text-lg mb-4 flex items-center gap-2"}, e(Icon, {name: "database", className: "text-blue-500"}), " 資料管理"),
-                            e('div', {className: "space-y-3"},
-                                e('button', {onClick: exportData, className: "w-full flex justify-between p-3 bg-gray-50 rounded-xl text-gray-700"}, e('span', null, "匯出 (JSON)"), e(Icon, {name: "upload", size: 18})),
-                                e('label', {className: "w-full flex justify-between p-3 bg-gray-50 rounded-xl text-gray-700 cursor-pointer"}, e('span', null, "匯入"), e(Icon, {name: "download", size: 18}), e('input', {type: "file", accept: ".json", onChange: handleImportBackup, className: "hidden"}))
-                            )
-                        ),
-                        e('div', {className: "text-center text-xs text-gray-400 mt-8"}, "SnapCard Version 44"),
-                        e('button', {onClick:()=>setView("home"), className: "w-full bg-gray-200 text-gray-700 py-3 rounded-xl font-bold mt-4"}, "返回")
-                    ),
+  <!-- ================= 資料管理 / Excel 匯出 / 舊 JSON 匯入 Modal ================= -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl" style="padding-bottom: calc(var(--sab) + 20px);">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+        <h3 class="font-bold text-base text-slate-800">Google 試算表與備份管理</h3>
+        <button onclick="document.getElementById('settingsModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
 
-                    view === "scan" && e(CameraScanner, {onCapture: b=>{setCapturedImage(b);setView("home");analyze(b);}, onCancel: ()=>setView("home")}),
+      <div class="mt-4 space-y-3">
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+          <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Google 試算表自動同步已啟用</p>
+          <p class="text-[11px] text-emerald-700 mt-1">所有名片文字與高解析度圖片皆已自動備份至你的 Google 雲端硬碟。</p>
+        </div>
 
-                    view === "result" && e('div', {className: "bg-white min-h-full rounded-2xl shadow-sm border border-gray-100 flex flex-col"},
-                        e('div',{className:"px-5 pt-5 pb-3 border-b border-slate-100 font-semibold text-slate-800"},currentCardId?"編輯名片":capturedImage?"確認辨識資料":"手動新增名片"),
-                        e('div', {className: "bg-gray-100 relative group"},
-                            capturedImage ? e('img', {src: capturedImage, className: "w-full max-h-64 object-contain"}) : e('div', {className: "h-40 flex items-center justify-center text-gray-400"}, "無影像"),
-                            e('label', {className: "absolute bottom-2 right-2 bg-black/50 text-white p-2 rounded-full cursor-pointer"}, e(Icon, {name: "camera", size: 16}), e('input', {type: "file", accept: "image/*", className: "hidden", onChange: ev=>handleImageUpload(ev,setCapturedImage)}))
-                        ),
-                        e('div', {className: "p-5 flex-1 space-y-4"},
-                            e('div', {className: "flex gap-4"},
-                                e('div', {className: "relative w-20 h-20 shrink-0"},
-                                    currentAvatar ? e('img', {src: currentAvatar, className: "w-20 h-20 rounded-xl object-cover"}) : e('div', {className: "w-20 h-20 rounded-xl bg-gray-100 flex items-center justify-center"}, e(Icon, {name: "user", size: 32})),
-                                    e('label', {className: "absolute -bottom-2 -right-2 bg-white shadow p-1.5 rounded-full cursor-pointer"}, e(Icon, {name: "edit-2", size: 12}), e('input', {type: "file", accept: "image/*", className: "hidden", onChange: ev=>handleImageUpload(ev,setCurrentAvatar)}))
-                                ),
-                                e('div', {className: "flex-1 space-y-2"},
-                                    e('input', {type: "text", value: resultData.name||"", onChange: ev=>setResultData({...resultData,name:ev.target.value}), placeholder: "姓名", className: "w-full text-xl font-black bg-transparent border-b focus:outline-none"}),
-                                    e('input', {type: "text", value: resultData.jobTitle||"", onChange: ev=>setResultData({...resultData,jobTitle:ev.target.value}), placeholder: "職稱", className: "w-full text-sm text-gray-500 bg-transparent border-b focus:outline-none"})
-                                )
-                            ),
-                            e('div', {className: "space-y-3 pt-2"},
-                                [
-                                    {k:"company",i:"building",p:"公司"},{k:"mobile",i:"smartphone",p:"手機"},{k:"tel",i:"phone",p:"電話"},
-                                    {k:"fax",i:"printer",p:"傳真"},{k:"email",i:"mail",p:"Email"},{k:"address",i:"map-pin",p:"地址"}
-                                ].map(f => {
-                                    const val = resultData[f.k]; let href = null; let target = "";
-                                    if (val) {
-                                        if (['mobile','tel','fax'].includes(f.k)) href = "tel:" + val.replace(/[^0-9+]/g, '');
-                                        else if (f.k === 'email') href = "mailto:" + val;
-                                        else if (f.k === 'address') { href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(val); target = "_blank"; }
-                                    }
-                                    return e('div', {key: f.k, className: "flex items-center gap-3 bg-gray-50 p-3 rounded-xl relative"},
-                                        href ? e('a', {href: href, target: target, className: "text-blue-500 hover:text-blue-700 p-2 -m-2 z-10"}, e(Icon, {name: f.i, size: 18})) : e(Icon, {name: f.i, className: "text-gray-400", size: 18}),
-                                        e('input', {type: "text", value: resultData[f.k]||"", onChange: ev=>setResultData({...resultData,[f.k]:ev.target.value}), placeholder: f.p, className: "flex-1 bg-transparent text-sm focus:outline-none min-w-0"})
-                                    );
-                                }),
-                                e('div', {className: "flex gap-2 py-2"}, ["工作-客戶","工作-廠商","家人","朋友"].map(c=>e('button', {key: c, onClick:()=>setResultData({...resultData,category:c}), className: `flex-1 py-2 text-[11px] rounded-lg font-bold border ${resultData.category===c?"bg-blue-50 border-blue-200 text-blue-600":"border-gray-100"}`}, c))),
-                                e('textarea', {value: resultData.note||"", onChange: ev=>setResultData({...resultData,note:ev.target.value}), placeholder: "新增備註...", rows: "3", className: "w-full bg-gray-50 border border-transparent rounded-xl p-3 text-sm focus:outline-none focus:ring-1 focus:ring-blue-200 resize-none"}),
-                                e('div', {className: "grid grid-cols-1 gap-3"},
-                                    e('div', {className: "relative min-h-48 max-h-96 bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center border border-dashed", onClick:()=>document.getElementById('au').click()}, additionalImage ? e('img', {src: additionalImage, className: "w-full h-full object-contain"}) : e('span', {className: "text-xs text-gray-400"}, "附件照片"), e('input', {id: "au", type: "file", accept: "image/*", className: "hidden", onChange: ev=>handleImageUpload(ev,setAdditionalImage)}))
-                                )
-                            ),
-                            e('div', {className: "flex flex-col gap-3 pt-4 pb-20"},
-                                e('button', {onClick: downloadSingleVcf, className: "w-full py-3 rounded-xl font-bold bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center gap-2"}, e(Icon, {name: "contact", size: 18}), "加入手機通訊錄"),
-                                e('div', {className: "flex gap-3"},
-                                    e('button', {onClick:()=>setView("home"), className: "flex-1 py-3 rounded-xl font-bold text-gray-500 bg-gray-100"}, "取消"),
-                                    e('button', {onClick: saveCard, className: "flex-1 py-3 rounded-xl font-bold text-white bg-slate-900 shadow-lg"}, "儲存")
-                                )
-                            )
-                        )
-                    ),
-                    isProcessing && e('div', {className: "fixed inset-0 bg-white/90 z-50 flex flex-col items-center justify-center"}, e('div', {className: "w-16 h-16 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mb-4"}), e('div', {className: "text-blue-900 font-bold animate-pulse"}, statusMsg))
-                ),
-            );
-        }
+        <button onclick="exportToExcel()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+          <i class="fa-solid fa-file-excel text-base"></i> 下載為 Excel 檔案 (.xlsx)
+        </button>
 
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(e(ErrorBoundary, null, e(App)));
-    </script>
-    <script>
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
-          navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(err => console.warn("PWA update registration:",err));
-        });
+        <div>
+          <input id="jsonImportInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportOldJson(event)" />
+          <button onclick="document.getElementById('jsonImportInput').click()" class="w-full py-3.5 px-4 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-file-import text-base"></i> 匯入舊版 JSON 備份檔
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100">
+          <label class="text-[11px] font-semibold text-slate-400">授權碼 (License Key - 已自動記憶)</label>
+          <input id="licenseKeyInput" type="text" onchange="saveLicenseKey(this.value)"
+            class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 font-mono" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 全螢幕名片放大檢視 Lightbox ================= -->
+  <div id="lightboxModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4">
+    <img id="lightboxImg" src="" alt="名片全螢幕檢視" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl" />
+    <p class="text-white/70 text-xs mt-4">點擊畫面任意處關閉預覽</p>
+  </div>
+
+  <!-- ================= 核心邏輯腳本 ================= -->
+  <script>
+    let allCards = [];
+    let pendingCroppedBase64 = null; // 暫存無損裁切後的 Base64 圖片
+    let duplicateMatchId = null;
+
+    // 初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
+      localStorage.setItem('snapcard_license_key', savedKey);
+      document.getElementById('licenseKeyInput').value = savedKey;
+
+      // 立即載入名片並預熱 GAS 後端
+      loadCards(false);
+    });
+
+    function getLicenseKey() {
+      return localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
+    }
+
+    function saveLicenseKey(val) {
+      if (val && val.trim()) {
+        localStorage.setItem('snapcard_license_key', val.trim());
+        loadCards(true);
       }
-    </script>
+    }
+
+    async function callGasApi(payload) {
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("請在這裡貼上")) {
+        alert("請先在 index.html 中設定你的 GAS_WEB_APP_URL 網址！");
+        throw new Error("Missing GAS URL");
+      }
+      payload.licenseKey = getLicenseKey();
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 避開 CORS preflight 加速回應
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    // 1. 載入雲端名片清單
+    async function loadCards(showSpin) {
+      const icon = document.getElementById('refreshIcon');
+      const statusEl = document.getElementById('syncStatus');
+      if (showSpin) icon.classList.add('fa-spin');
+      statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block animate-ping"></span> 同步雲端中...`;
+
+      // 先顯示本地快取，達成秒開體驗
+      const cached = localStorage.getItem('snapcard_cache_v2');
+      if (cached) {
+        allCards = JSON.parse(cached);
+        renderCardList();
+      }
+
+      try {
+        const result = await callGasApi({ action: 'list' });
+        if (result.status === 'ok') {
+          allCards = result.cards || [];
+          localStorage.setItem('snapcard_cache_v2', JSON.stringify(allCards));
+          renderCardList();
+          statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> 已同步 Google 試算表`;
+        } else {
+          statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400 inline-block"></span> ${result.message}`;
+        }
+      } catch (e) {
+        statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span> 離線模式（顯示快取）`;
+      } finally {
+        if (showSpin) icon.classList.remove('fa-spin');
+      }
+    }
+
+    // 2. 渲染名片清單（左側中型名片縮圖 + 右側文字資訊）
+    function renderCardList() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !query);
+
+      const filtered = allCards.filter(c => {
+        if (!query) return true;
+        return [c.name, c.company, c.title, c.department, c.mobile, c.phone, c.email, c.notes]
+          .some(v => v && String(v).toLowerCase().includes(query));
+      });
+
+      document.getElementById('cardCountText').textContent = `共 ${filtered.length} 張名片`;
+      const container = document.getElementById('cardListContainer');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-16 text-slate-400">
+            <i class="fa-regular fa-address-card text-4xl mb-3 opacity-50"></i>
+            <p class="text-sm font-medium">尚無符合的名片資料</p>
+            <p class="text-xs mt-1">點擊下方藍色按鈕直接拍攝名片</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(card => {
+        const thumbHtml = card.imageUrl
+          ? `<img src="${card.imageUrl}" alt="名片" loading="lazy" onclick="event.stopPropagation(); openLightbox('${card.imageUrl}')"
+               class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex-none shadow-2xs cursor-zoom-in" />`
+          : `<div class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex-none flex flex-col items-center justify-center text-slate-400">
+               <i class="fa-regular fa-id-card text-xl"></i>
+               <span class="text-[10px] mt-1">無影像</span>
+             </div>`;
+
+        const phoneDisplay = card.mobile || card.phone || '';
+        const callBtn = phoneDisplay
+          ? `<a href="tel:${phoneDisplay}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center active:bg-emerald-100">
+               <i class="fa-solid fa-phone text-xs"></i>
+             </a>`
+          : '';
+
+        return `
+          <div onclick='openEditModal(${JSON.stringify(card).replace(/'/g, "&#39;")})'
+               class="bg-white rounded-2xl p-3 shadow-2xs border border-slate-100 active:scale-[0.99] transition flex items-center gap-3 cursor-pointer">
+            ${thumbHtml}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-1">
+                <h3 class="font-bold text-base text-slate-900 truncate">${escapeHtml(card.name || '未命名')}</h3>
+                <span class="text-[11px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md truncate max-w-[45%]">${escapeHtml(card.title || '')}</span>
+              </div>
+              <p class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHtml(card.company || '未填寫公司')}</p>
+              <div class="flex items-center justify-between mt-2">
+                <span class="text-xs text-slate-500 font-mono truncate">${escapeHtml(phoneDisplay || card.email || '')}</span>
+                ${callBtn}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // 3. 拍照或選圖後：雙通道處理（壓縮圖辨識 + 原圖無損裁切轉正）
+    async function handleImageSelected(event) {
+      const file = event.target.files[0];
+      event.target.value = ''; // 清空以允許連續拍攝
+      if (!file) return;
+
+      showLoading(true, "AI 正在辨識並自動裁切名片...", "保留原始最高解析度，自動去背與轉正方向");
+
+      try {
+        // 讀取原始最高解析度圖片
+        const originalDataUrl = await readFileAsDataUrl(file);
+        const originalImg = await loadImage(originalDataUrl);
+
+        // 通道 1：產生輕量圖（長邊 1200px）加速傳送給 Gemini 辨識與偵測座標
+        const lightBase64 = createResizedBase64(originalImg, 1200, 0.82);
+
+        const scanRes = await callGasApi({
+          action: 'scan',
+          imageBase64: lightBase64,
+          mimeType: 'image/jpeg'
+        });
+
+        if (scanRes.status !== 'ok') {
+          throw new Error(scanRes.message || '辨識失敗');
+        }
+
+        const aiData = scanRes.data;
+
+        // 通道 2：根據 AI 回傳的 boundingBox 與 rotationNeeded，對「原始高解析度照片」進行無損裁切與轉正
+        const losslessCroppedDataUrl = cropAndRotateLossless(originalImg, aiData.boundingBox, aiData.rotationNeeded || 0);
+        pendingCroppedBase64 = losslessCroppedDataUrl;
+
+        // 開啟確認視窗並填入辨識結果
+        openEditModal({
+          id: '',
+          name: aiData.name || '',
+          title: aiData.title || '',
+          company: aiData.company || '',
+          department: aiData.department || '',
+          mobile: aiData.mobile || '',
+          phone: aiData.phone || '',
+          email: aiData.email || '',
+          address: aiData.address || '',
+          website: aiData.website || '',
+          taxId: aiData.taxId || '',
+          notes: aiData.notes || '',
+          imageUrl: losslessCroppedDataUrl
+        }, true);
+
+      } catch (err) {
+        alert("辨識發生錯誤：" + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // 無損原圖裁切與自動轉正引擎
+    function cropAndRotateLossless(img, box, rotationDeg) {
+      const b = box || { ymin: 0, xmin: 0, ymax: 1000, xmax: 1000 };
+      // 加入 1.5% 安全邊距避免切到名片邊緣文字
+      const pad = 15;
+      const ymin = Math.max(0, (b.ymin - pad)) / 1000;
+      const xmin = Math.max(0, (b.xmin - pad)) / 1000;
+      const ymax = Math.min(1000, (b.ymax + pad)) / 1000;
+      const xmax = Math.min(1000, (b.xmax + pad)) / 1000;
+
+      const sx = Math.round(img.naturalWidth * xmin);
+      const sy = Math.round(img.naturalHeight * ymin);
+      const sWidth = Math.max(50, Math.round(img.naturalWidth * (xmax - xmin)));
+      const sHeight = Math.max(50, Math.round(img.naturalHeight * (ymax - ymin)));
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const deg = ((rotationDeg % 360) + 360) % 360;
+
+      if (deg === 90 || deg === 270) {
+        canvas.width = sHeight;
+        canvas.height = sWidth;
+      } else {
+        canvas.width = sWidth;
+        canvas.height = sHeight;
+      }
+
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, -sWidth / 2, -sHeight / 2, sWidth, sHeight);
+
+      // 輸出高品質 JPEG (0.95 保留原始清晰度)
+      return canvas.toDataURL('image/jpeg', 0.95);
+    }
+
+    // 4. 檢查重複名片並儲存
+    function attemptSaveCard() {
+      const name = document.getElementById('fieldName').value.trim();
+      const mobile = document.getElementById('fieldMobile').value.trim();
+      const email = document.getElementById('fieldEmail').value.trim();
+      const currentId = document.getElementById('fieldId').value;
+
+      if (!name) {
+        alert("請至少輸入聯絡人姓名");
+        return;
+      }
+
+      // 若是新增名片（非編輯既有卡片），檢查是否與現有名片重複（比對姓名 + 手機或 Email）
+      if (!currentId) {
+        const dup = allCards.find(c => {
+          const sameName = c.name && c.name.trim() === name;
+          const sameMobile = mobile && c.mobile && c.mobile.replace(/\D/g, '') === mobile.replace(/\D/g, '');
+          const sameEmail = email && c.email && c.email.trim().toLowerCase() === email.toLowerCase();
+          return sameName && (sameMobile || sameEmail || (!mobile && !email));
+        });
+
+        if (dup) {
+          duplicateMatchId = dup.id;
+          document.getElementById('duplicateDesc').textContent =
+            `系統中已有一筆「${dup.name}（${dup.company || '無公司'} / ${dup.mobile || dup.email || '無聯絡方式'}）」的紀錄，請問要如何處理？`;
+          document.getElementById('duplicateModal').classList.remove('hidden');
+          return;
+        }
+      }
+
+      confirmSaveWithMode(currentId ? 'overwrite' : 'new');
+    }
+
+    async function confirmSaveWithMode(mode) {
+      document.getElementById('duplicateModal').classList.add('hidden');
+      const cardData = {
+        id: mode === 'overwrite' ? (document.getElementById('fieldId').value || duplicateMatchId) : '',
+        fileId: document.getElementById('fieldFileId').value,
+        imageUrl: document.getElementById('fieldImageUrl').value,
+        name: document.getElementById('fieldName').value.trim(),
+        title: document.getElementById('fieldTitle').value.trim(),
+        company: document.getElementById('fieldCompany').value.trim(),
+        department: document.getElementById('fieldDepartment').value.trim(),
+        mobile: document.getElementById('fieldMobile').value.trim(),
+        phone: document.getElementById('fieldPhone').value.trim(),
+        email: document.getElementById('fieldEmail').value.trim(),
+        address: document.getElementById('fieldAddress').value.trim(),
+        website: document.getElementById('fieldWebsite').value.trim(),
+        taxId: document.getElementById('fieldTaxId').value.trim(),
+        notes: document.getElementById('fieldNotes').value.trim()
+      };
+
+      showLoading(true, "正在同步至 Google 試算表與雲端硬碟...", "上傳無損名片圖檔中");
+
+      try {
+        const res = await callGasApi({
+          action: 'save',
+          mode: mode,
+          card: cardData,
+          imageBase64: pendingCroppedBase64 // 若有新裁切圖片則一併上傳
+        });
+
+        if (res.status === 'ok') {
+          pendingCroppedBase64 = null;
+          closeEditModal();
+          await loadCards(false);
+        } else {
+          alert("儲存失敗：" + res.message);
+        }
+      } catch (e) {
+        alert("儲存發生錯誤：" + e.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteCurrentCard() {
+      const cardId = document.getElementById('fieldId').value;
+      if (!cardId || !confirm("確定要從手機與 Google 試算表中刪除此名片嗎？")) return;
+
+      showLoading(true, "正在刪除名片...", "");
+      try {
+        const res = await callGasApi({ action: 'delete', cardId: cardId });
+        if (res.status === 'ok') {
+          closeEditModal();
+          await loadCards(false);
+        }
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // 5. Excel (.xlsx) 匯出與舊 JSON 匯入
+    function exportToExcel() {
+      if (allCards.length === 0) {
+        alert("目前沒有名片資料可匯出");
+        return;
+      }
+      const rows = allCards.map(c => ({
+        '姓名': c.name, '職稱': c.title, '公司名稱': c.company, '部門': c.department,
+        '手機': c.mobile, '公司市話': c.phone, 'Email': c.email, '公司地址': c.address,
+        '網站': c.website, '統一編號': c.taxId, '備註': c.notes, '名片圖片連結': c.imageUrl,
+        '建立時間': c.createdAt
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "名片通訊錄");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `SnapCard_AI_名片備份_${dateStr}.xlsx`);
+    }
+
+    async function handleImportOldJson(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+        if (list.length === 0) {
+          alert("JSON 檔案中找不到名片資料");
+          return;
+        }
+        if (!confirm(`共讀取到 ${list.length} 筆舊名片資料，確定要一鍵匯入至 Google 試算表嗎？`)) return;
+
+        document.getElementById('settingsModal').classList.add('hidden');
+        showLoading(true, `正在匯入 ${list.length} 筆名片至 Google 試算表...`, "");
+        const res = await callGasApi({ action: 'import_batch', cards: list });
+        if (res.status === 'ok') {
+          alert(`成功匯入 ${res.count} 筆名片！`);
+          await loadCards(false);
+        } else {
+          alert("匯入失敗：" + res.message);
+        }
+      } catch (e) {
+        alert("JSON 格式解析失敗：" + e.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // 輔助 UI 函式
+    function openEditModal(card, isNewScan = false) {
+      document.getElementById('modalTitle').textContent = isNewScan ? '辨識完成 - 確認並儲存' : '名片詳細資料';
+      document.getElementById('fieldId').value = card.id || '';
+      document.getElementById('fieldFileId').value = card.fileId || '';
+      document.getElementById('fieldImageUrl').value = isNewScan ? '' : (card.imageUrl || '');
+      document.getElementById('fieldName').value = card.name || '';
+      document.getElementById('fieldTitle').value = card.title || '';
+      document.getElementById('fieldCompany').value = card.company || '';
+      document.getElementById('fieldDepartment').value = card.department || '';
+      document.getElementById('fieldMobile').value = card.mobile || '';
+      document.getElementById('fieldPhone').value = card.phone || '';
+      document.getElementById('fieldEmail').value = card.email || '';
+      document.getElementById('fieldAddress').value = card.address || '';
+      document.getElementById('fieldWebsite').value = card.website || '';
+      document.getElementById('fieldTaxId').value = card.taxId || '';
+      document.getElementById('fieldNotes').value = card.notes || '';
+
+      const previewBox = document.getElementById('previewImageBox');
+      const previewImg = document.getElementById('croppedPreviewImg');
+      if (card.imageUrl) {
+        previewImg.src = card.imageUrl;
+        previewBox.classList.remove('hidden');
+      } else {
+        previewBox.classList.add('hidden');
+      }
+
+      document.getElementById('deleteCardBtn').classList.toggle('hidden', isNewScan || !card.id);
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      pendingCroppedBase64 = null;
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function openLightbox(url) {
+      if (!url) return;
+      document.getElementById('lightboxImg').src = url;
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderCardList();
+    }
+
+    function showLoading(show, title, sub) {
+      const el = document.getElementById('loadingOverlay');
+      if (show) {
+        document.getElementById('loadingTitle').textContent = title;
+        document.getElementById('loadingSub').textContent = sub;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function createResizedBase64(img, maxDim, quality) {
+      let w = img.naturalWidth;
+      let h = img.naturalHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+  </script>
 </body>
 </html>
