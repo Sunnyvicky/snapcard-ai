@@ -96,7 +96,7 @@
     <!-- 搜尋列 -->
     <div class="mt-3 relative">
       <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-      <input id="searchInput" type="text" oninput="renderCardList()" placeholder="搜尋姓名、公司、部門、職稱、分類或電話..."
+      <input id="searchInput" type="text" oninput="renderCardList()" placeholder="搜尋姓名、英文名、公司、部門、職稱或電話..."
         class="w-full bg-slate-800 text-white placeholder-slate-400 text-sm rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 select-text" />
       <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
         <i class="fa-solid fa-circle-xmark"></i>
@@ -128,15 +128,15 @@
 
     <button onclick="document.getElementById('cameraInput').click()"
       class="flex-1 py-3.5 rounded-2xl bg-blue-600 active:bg-blue-700 text-white font-bold text-base shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2.5 transition">
-      <i class="fa-solid fa-camera text-lg"></i> 拍攝名片（自動去背裁切）
+      <i class="fa-solid fa-camera text-lg"></i> 拍攝名片（透視自動拉正）
     </button>
   </div>
 
   <!-- Loading 遮罩 -->
   <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center text-white p-6">
     <div class="w-14 h-14 border-4 border-blue-400 border-t-transparent rounded-full animate-spin mb-4"></div>
-    <p id="loadingTitle" class="text-lg font-bold text-center">AI 正在辨識並自動裁切名片...</p>
-    <p id="loadingSub" class="text-xs text-slate-300 mt-1.5 text-center">保留原始最高解析度，自動去背與轉正方向</p>
+    <p id="loadingTitle" class="text-lg font-bold text-center">AI 正在辨識並透視拉正名片...</p>
+    <p id="loadingSub" class="text-xs text-slate-300 mt-1.5 text-center">保留原始最高解析度，自動校正傾斜與英文名</p>
   </div>
 
   <!-- 編輯 / 確認儲存 Modal -->
@@ -150,19 +150,59 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-3.5 flex-1 select-text">
+        <!-- 名片影像預覽與透視拉正微調 -->
         <div id="previewImageBox" class="hidden bg-slate-100 rounded-xl p-2 border border-slate-200 flex flex-col items-center">
           <img id="croppedPreviewImg" src="" alt="裁切後名片" onclick="openLightbox(this.src)" class="max-h-44 rounded-lg shadow-sm object-contain cursor-zoom-in" />
-          <span class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> 點擊名片可全螢幕雙指縮放檢視</span>
+          <div class="flex items-center justify-between w-full mt-2 px-1">
+            <span class="text-[11px] text-slate-500"><i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> 已自動透視拉正（點擊可放大）</span>
+            <button type="button" id="rotatePreviewBtn" onclick="rotatePendingImage()" class="hidden text-[11px] bg-white border border-slate-200 text-slate-700 px-2.5 py-1 rounded-lg shadow-2xs active:bg-slate-100">
+              <i class="fa-solid fa-rotate-right mr-1"></i>旋轉 90°
+            </button>
+          </div>
+        </div>
+
+        <!-- 聯絡人照片 / 合照紀錄區塊 -->
+        <div class="bg-blue-50/60 rounded-2xl p-3 border border-blue-100 flex items-center gap-3">
+          <div class="relative flex-none">
+            <img id="avatarPreviewImg" src="" alt="聯絡人照片" onclick="openLightbox(this.src)"
+              class="hidden w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-sm cursor-zoom-in" />
+            <div id="avatarPlaceholder" class="w-16 h-16 rounded-2xl bg-white border border-blue-200 flex flex-col items-center justify-center text-blue-400">
+              <i class="fa-solid fa-user-tie text-xl"></i>
+              <span class="text-[9px] mt-0.5">無照片</span>
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold text-slate-700">聯絡人照片 / 合照紀錄</p>
+            <p class="text-[11px] text-slate-500 mt-0.5 leading-tight">見面時拍張照留念，日後一眼認出長相</p>
+            <div class="flex items-center gap-2 mt-2">
+              <input id="avatarCameraInput" type="file" accept="image/*" capture="user" class="hidden" onchange="handleAvatarSelected(event)" />
+              <input id="avatarGalleryInput" type="file" accept="image/*" class="hidden" onchange="handleAvatarSelected(event)" />
+              <button type="button" onclick="document.getElementById('avatarCameraInput').click()"
+                class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center gap-1 active:bg-blue-700">
+                <i class="fa-solid fa-camera"></i> 拍照
+              </button>
+              <button type="button" onclick="document.getElementById('avatarGalleryInput').click()"
+                class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 active:bg-slate-100">
+                <i class="fa-regular fa-image"></i> 相簿
+              </button>
+              <button type="button" id="removeAvatarBtn" onclick="removeAvatarPhoto()"
+                class="hidden px-2 py-1.5 rounded-lg text-red-500 text-xs hover:bg-red-50" title="移除照片">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
         </div>
 
         <input type="hidden" id="fieldId" />
         <input type="hidden" id="fieldFileId" />
         <input type="hidden" id="fieldImageUrl" />
+        <input type="hidden" id="fieldAvatarFileId" />
+        <input type="hidden" id="fieldAvatarUrl" />
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-xs font-semibold text-slate-500">姓名 *</label>
-            <input id="fieldName" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            <label class="text-xs font-semibold text-slate-500">姓名 (含英文名) *</label>
+            <input id="fieldName" type="text" placeholder="例如：陳大衛 (David)" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
           <div>
             <label class="text-xs font-semibold text-slate-500">產業分類</label>
@@ -273,7 +313,7 @@
       <div class="mt-4 space-y-3">
         <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
           <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Google 試算表自動同步已啟用</p>
-          <p class="text-[11px] text-emerald-700 mt-1">所有名片文字與高解析度圖片皆已自動備份至你的 Google 雲端硬碟。</p>
+          <p class="text-[11px] text-emerald-700 mt-1">所有名片文字、名片影像與聯絡人合照皆已自動備份至你的 Google 雲端硬碟。</p>
         </div>
 
         <button onclick="exportToExcel()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
@@ -303,7 +343,7 @@
     </div>
   </div>
 
-  <!-- ================= 全螢幕名片雙指縮放檢視 Lightbox ================= -->
+  <!-- ================= 全螢幕雙指縮放檢視 Lightbox ================= -->
   <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col overflow-hidden touch-none">
     <div class="flex items-center justify-between px-4 py-3 text-white z-10 bg-black/50" style="padding-top: calc(var(--sat) + 10px);">
       <span id="zoomLevelText" class="text-xs font-mono text-white/80">100%（雙指可放大 / 雙擊縮放）</span>
@@ -316,7 +356,7 @@
     </div>
 
     <div id="lightboxViewport" class="flex-1 w-full h-full flex items-center justify-center overflow-hidden relative">
-      <img id="lightboxImg" src="" alt="名片全螢幕檢視"
+      <img id="lightboxImg" src="" alt="全螢幕檢視"
         class="max-w-[96vw] max-h-[82vh] object-contain rounded-lg shadow-2xl select-none transition-transform duration-75"
         style="transform-origin: center center;" />
     </div>
@@ -327,6 +367,7 @@
     let allCards = [];
     let selectedCategory = '全部';
     let pendingCroppedBase64 = null;
+    let pendingAvatarBase64 = null;
     let duplicateMatchId = null;
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -479,13 +520,20 @@
       }
 
       container.innerHTML = filtered.map(card => {
-        const thumbHtml = card.imageUrl
+        const avatarBadge = card.avatarUrl
+          ? `<img src="${card.avatarUrl}" alt="頭像" onclick="event.stopPropagation(); openLightbox('${card.avatarUrl}')"
+               class="w-9 h-9 rounded-full object-cover border-2 border-white shadow-md absolute -bottom-1.5 -right-1.5 bg-slate-200 cursor-zoom-in" />`
+          : '';
+
+        const thumbInner = card.imageUrl
           ? `<img src="${card.imageUrl}" alt="名片" loading="lazy" onclick="event.stopPropagation(); openLightbox('${card.imageUrl}')"
-               class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex-none shadow-2xs cursor-zoom-in" />`
-          : `<div class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex-none flex flex-col items-center justify-center text-slate-400">
+               class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 shadow-2xs cursor-zoom-in" />`
+          : `<div class="w-28 sm:w-32 card-thumb rounded-xl border border-slate-200 bg-slate-100 flex flex-col items-center justify-center text-slate-400">
                <i class="fa-regular fa-id-card text-xl"></i>
                <span class="text-[10px] mt-1">無影像</span>
              </div>`;
+
+        const thumbHtml = `<div class="relative flex-none">${thumbInner}${avatarBadge}</div>`;
 
         const deptAndTitle = [card.department, card.title].filter(Boolean).join(' · ');
         const catBadge = (card.category && card.category.trim()) ? card.category.trim() : '未分類';
@@ -522,7 +570,7 @@
       event.target.value = '';
       if (!file) return;
 
-      showLoading(true, "AI 正在辨識並自動裁切名片...", "高解析度擷取部門與職稱，並保留原圖畫質");
+      showLoading(true, "AI 正在辨識並透視拉正名片...", "自動校正傾斜、擷取部門職稱並推論英文名");
 
       try {
         const originalDataUrl = await readFileAsDataUrl(file);
@@ -540,7 +588,12 @@
         }
 
         const aiData = scanRes.data;
-        const losslessCroppedDataUrl = cropAndRotateLossless(originalImg, aiData.boundingBox, aiData.rotationNeeded || 0);
+        const losslessCroppedDataUrl = cropAndPerspectiveWarp(
+          originalImg,
+          aiData.corners,
+          aiData.boundingBox,
+          aiData.rotationNeeded || 0
+        );
         pendingCroppedBase64 = losslessCroppedDataUrl;
 
         openEditModal({
@@ -557,7 +610,8 @@
           website: aiData.website || '',
           taxId: aiData.taxId || '',
           notes: aiData.notes || '',
-          imageUrl: losslessCroppedDataUrl
+          imageUrl: losslessCroppedDataUrl,
+          avatarUrl: ''
         }, true);
 
       } catch (err) {
@@ -567,9 +621,183 @@
       }
     }
 
-    function cropAndRotateLossless(img, box, rotationDeg) {
+    /**
+     * 處理聯絡人頭像 / 合照上傳（自動壓縮為 800px 內清晰照片）
+     */
+    async function handleAvatarSelected(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        const img = await loadImage(dataUrl);
+        const resizedBase64 = createResizedBase64(img, 800, 0.88);
+        const fullDataUrl = 'data:image/jpeg;base64,' + resizedBase64;
+        pendingAvatarBase64 = fullDataUrl;
+        updateAvatarPreviewUI(fullDataUrl);
+      } catch (e) {
+        alert("讀取照片失敗：" + e.message);
+      }
+    }
+
+    function removeAvatarPhoto() {
+      pendingAvatarBase64 = null;
+      document.getElementById('fieldAvatarUrl').value = '';
+      document.getElementById('fieldAvatarFileId').value = '';
+      updateAvatarPreviewUI('');
+    }
+
+    function updateAvatarPreviewUI(url) {
+      const imgEl = document.getElementById('avatarPreviewImg');
+      const phEl = document.getElementById('avatarPlaceholder');
+      const rmBtn = document.getElementById('removeAvatarBtn');
+      if (url) {
+        imgEl.src = url;
+        imgEl.classList.remove('hidden');
+        phEl.classList.add('hidden');
+        rmBtn.classList.remove('hidden');
+      } else {
+        imgEl.src = '';
+        imgEl.classList.add('hidden');
+        phEl.classList.remove('hidden');
+        rmBtn.classList.add('hidden');
+      }
+    }
+
+    /**
+     * 四點透視拉正演算法 (Perspective Warp)：
+     * 將斜拍成梯形或旋轉的名片，無損拉直成方正矩形
+     */
+    function cropAndPerspectiveWarp(img, corners, fallbackBox, rotationDeg) {
+      const W = img.naturalWidth;
+      const H = img.naturalHeight;
+
+      const isValidCorners = corners &&
+        corners.topLeft && corners.topRight &&
+        corners.bottomRight && corners.bottomLeft &&
+        typeof corners.topLeft.x === 'number';
+
+      if (!isValidCorners) {
+        return cropAndRotateFallback(img, fallbackBox, rotationDeg);
+      }
+
+      const tl = { x: (corners.topLeft.x / 1000) * W, y: (corners.topLeft.y / 1000) * H };
+      const tr = { x: (corners.topRight.x / 1000) * W, y: (corners.topRight.y / 1000) * H };
+      const br = { x: (corners.bottomRight.x / 1000) * W, y: (corners.bottomRight.y / 1000) * H };
+      const bl = { x: (corners.bottomLeft.x / 1000) * W, y: (corners.bottomLeft.y / 1000) * H };
+
+      const topWidth = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      const bottomWidth = Math.hypot(br.x - bl.x, br.y - bl.y);
+      const leftHeight = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+      const rightHeight = Math.hypot(br.x - tr.x, br.y - tr.y);
+
+      const dstW = Math.round(Math.max(topWidth, bottomWidth));
+      const dstH = Math.round(Math.max(leftHeight, rightHeight));
+
+      if (dstW < 80 || dstH < 80) {
+        return cropAndRotateFallback(img, fallbackBox, rotationDeg);
+      }
+
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = W;
+      srcCanvas.height = H;
+      const srcCtx = srcCanvas.getContext('2d');
+      srcCtx.drawImage(img, 0, 0);
+      const srcData = srcCtx.getImageData(0, 0, W, H).data;
+
+      const dstCanvas = document.createElement('canvas');
+      dstCanvas.width = dstW;
+      dstCanvas.height = dstH;
+      const dstCtx = dstCanvas.getContext('2d');
+      const dstImageData = dstCtx.createImageData(dstW, dstH);
+      const dstData = dstImageData.data;
+
+      const HMat = computeHomography(
+        0, 0, dstW, 0, dstW, dstH, 0, dstH,
+        tl.x, tl.y, tr.x, tr.y, br.x, br.y, bl.x, bl.y
+      );
+
+      if (!HMat) {
+        return cropAndRotateFallback(img, fallbackBox, rotationDeg);
+      }
+
+      for (let y = 0; y < dstH; y++) {
+        for (let x = 0; x < dstW; x++) {
+          const denom = HMat[6] * x + HMat[7] * y + 1;
+          const sx = (HMat[0] * x + HMat[1] * y + HMat[2]) / denom;
+          const sy = (HMat[3] * x + HMat[4] * y + HMat[5]) / denom;
+
+          const x0 = Math.floor(sx);
+          const y0 = Math.floor(sy);
+          if (x0 >= 0 && x0 < W - 1 && y0 >= 0 && y0 < H - 1) {
+            const dx = sx - x0;
+            const dy = sy - y0;
+            const w00 = (1 - dx) * (1 - dy);
+            const w10 = dx * (1 - dy);
+            const w01 = (1 - dx) * dy;
+            const w11 = dx * dy;
+
+            const i00 = (y0 * W + x0) * 4;
+            const i10 = i00 + 4;
+            const i01 = i00 + W * 4;
+            const i11 = i01 + 4;
+            const dIdx = (y * dstW + x) * 4;
+
+            dstData[dIdx]     = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
+            dstData[dIdx + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+            dstData[dIdx + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+            dstData[dIdx + 3] = 255;
+          }
+        }
+      }
+
+      dstCtx.putImageData(dstImageData, 0, 0);
+      return dstCanvas.toDataURL('image/jpeg', 0.95);
+    }
+
+    function computeHomography(x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, u2, v2, u3, v3) {
+      const A = [
+        [x0, y0, 1, 0, 0, 0, -u0 * x0, -u0 * y0],
+        [0, 0, 0, x0, y0, 1, -v0 * x0, -v0 * y0],
+        [x1, y1, 1, 0, 0, 0, -u1 * x1, -u1 * y1],
+        [0, 0, 0, x1, y1, 1, -v1 * x1, -v1 * y1],
+        [x2, y2, 1, 0, 0, 0, -u2 * x2, -u2 * y2],
+        [0, 0, 0, x2, y2, 1, -v2 * x2, -v2 * y2],
+        [x3, y3, 1, 0, 0, 0, -u3 * x3, -u3 * y3],
+        [0, 0, 0, x3, y3, 1, -v3 * x3, -v3 * y3]
+      ];
+      const B = [u0, v0, u1, v1, u2, v2, u3, v3];
+
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < n; k++) {
+          if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+        }
+        [A[i], A[maxRow]] = [A[maxRow], A[i]];
+        [B[i], B[maxRow]] = [B[maxRow], B[i]];
+        if (Math.abs(A[i][i]) < 1e-10) return null;
+
+        for (let k = i + 1; k < n; k++) {
+          const factor = A[k][i] / A[i][i];
+          for (let j = i; j < n; j++) A[k][j] -= factor * A[i][j];
+          B[k] -= factor * B[i];
+        }
+      }
+
+      const h = new Array(n);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = B[i];
+        for (let j = i + 1; j < n; j++) sum -= A[i][j] * h[j];
+        h[i] = sum / A[i][i];
+      }
+      return h;
+    }
+
+    function cropAndRotateFallback(img, box, rotationDeg) {
       const b = box || { ymin: 0, xmin: 0, ymax: 1000, xmax: 1000 };
-      const pad = 15;
+      const pad = 12;
       const ymin = Math.max(0, (b.ymin - pad)) / 1000;
       const xmin = Math.max(0, (b.xmin - pad)) / 1000;
       const ymax = Math.min(1000, (b.ymax + pad)) / 1000;
@@ -584,19 +812,27 @@
       const ctx = canvas.getContext('2d');
       const deg = ((rotationDeg % 360) + 360) % 360;
 
-      if (deg === 90 || deg === 270) {
-        canvas.width = sHeight;
-        canvas.height = sWidth;
-      } else {
-        canvas.width = sWidth;
-        canvas.height = sHeight;
-      }
+      canvas.width = (deg === 90 || deg === 270) ? sHeight : sWidth;
+      canvas.height = (deg === 90 || deg === 270) ? sWidth : sHeight;
 
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate((deg * Math.PI) / 180);
       ctx.drawImage(img, sx, sy, sWidth, sHeight, -sWidth / 2, -sHeight / 2, sWidth, sHeight);
-
       return canvas.toDataURL('image/jpeg', 0.95);
+    }
+
+    async function rotatePendingImage() {
+      if (!pendingCroppedBase64) return;
+      const img = await loadImage(pendingCroppedBase64);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalHeight;
+      canvas.height = img.naturalWidth;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      pendingCroppedBase64 = canvas.toDataURL('image/jpeg', 0.95);
+      document.getElementById('croppedPreviewImg').src = pendingCroppedBase64;
     }
 
     function attemptSaveCard() {
@@ -636,6 +872,8 @@
         id: mode === 'overwrite' ? (document.getElementById('fieldId').value || duplicateMatchId) : '',
         fileId: document.getElementById('fieldFileId').value,
         imageUrl: document.getElementById('fieldImageUrl').value,
+        avatarFileId: document.getElementById('fieldAvatarFileId').value,
+        avatarUrl: document.getElementById('fieldAvatarUrl').value,
         name: document.getElementById('fieldName').value.trim(),
         category: document.getElementById('fieldCategory').value.trim() || '未分類',
         title: document.getElementById('fieldTitle').value.trim(),
@@ -650,18 +888,20 @@
         notes: document.getElementById('fieldNotes').value.trim()
       };
 
-      showLoading(true, "正在同步至 Google 試算表與雲端硬碟...", "上傳無損名片圖檔中");
+      showLoading(true, "正在同步至 Google 試算表與雲端硬碟...", "上傳無損名片圖檔與聯絡人資料");
 
       try {
         const res = await callGasApi({
           action: 'save',
           mode: mode,
           card: cardData,
-          imageBase64: pendingCroppedBase64
+          imageBase64: pendingCroppedBase64,
+          avatarBase64: pendingAvatarBase64
         });
 
         if (res.status === 'ok') {
           pendingCroppedBase64 = null;
+          pendingAvatarBase64 = null;
           closeEditModal();
           await loadCards(false);
         } else {
@@ -710,271 +950,8 @@
         '統一編號': c.taxId,
         '備註': c.notes,
         '名片圖片連結': c.imageUrl,
+        '人物照片連結': c.avatarUrl || '',
         '建立時間': c.createdAt
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "名片通訊錄");
-      const dateStr = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(wb, `SnapCard_AI_名片備份_${dateStr}.xlsx`);
-    }
-
-    async function handleSyncCategoriesFromJson(event) {
-      const file = event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
-
-        const mappings = list.map(c => {
-          let rawCat = c.category || c.group || c.tag || c.tags || c.type || c.folder || c.label || '';
-          if (Array.isArray(rawCat)) rawCat = rawCat[0] || '';
-          return {
-            name: c.name || '',
-            company: c.company || '',
-            mobile: c.mobile || c.phone || '',
-            category: String(rawCat).trim()
-          };
-        }).filter(m => m.name && m.category && m.category !== '未分類');
-
-        if (mappings.length === 0) {
-          alert("在這個 JSON 檔案中找不到任何分類欄位資料（已檢查 category / group / tag / folder 等欄位）。");
-          return;
-        }
-
-        document.getElementById('settingsModal').classList.add('hidden');
-        showLoading(true, `正在比對並還原 ${mappings.length} 筆分類標籤...`, "僅更新試算表分類欄位，不會更動既有圖片");
-
-        const res = await callGasApi({ action: 'sync_categories', mappings: mappings });
-        if (res.status === 'ok') {
-          alert(`比對完成！已成功為試算表中的 ${res.updatedCount} 筆名片還原原本的分類標籤！`);
-          await loadCards(false);
-        } else {
-          alert("還原失敗：" + res.message);
-        }
-      } catch (e) {
-        alert("解析 JSON 失敗：" + e.message);
-      } finally {
-        showLoading(false);
-      }
-    }
-
-    async function handleImportOldJson(event) {
-      const file = event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
-        if (list.length === 0) {
-          alert("JSON 檔案中找不到名片資料");
-          return;
-        }
-        if (!confirm(`共讀取到 ${list.length} 筆舊名片資料，將自動每 20 筆分批上傳至 Google 雲端，確定開始嗎？`)) return;
-
-        document.getElementById('settingsModal').classList.add('hidden');
-
-        const BATCH_SIZE = 20;
-        let totalImported = 0;
-
-        for (let i = 0; i < list.length; i += BATCH_SIZE) {
-          const chunk = list.slice(i, i + BATCH_SIZE);
-          const currentEnd = Math.min(i + BATCH_SIZE, list.length);
-          const percent = Math.round((currentEnd / list.length) * 100);
-
-          showLoading(
-            true,
-            `正在分批匯入名片 (${currentEnd} / ${list.length} 筆 - ${percent}%)`,
-            "請保持螢幕開啟，系統正在將文字、分類與名片影像寫入 Google 雲端..."
-          );
-
-          const res = await callGasApi({ action: 'import_batch', cards: chunk });
-          if (res.status !== 'ok') {
-            throw new Error(`第 ${i + 1}～${currentEnd} 批匯入失敗：${res.message}`);
-          }
-          totalImported += (res.count || chunk.length);
-        }
-
-        alert(`全部完成！共成功匯入 ${totalImported} 筆名片！`);
-        await loadCards(false);
-      } catch (e) {
-        alert("匯入中斷或失敗：" + e.message);
-        await loadCards(false);
-      } finally {
-        showLoading(false);
-      }
-    }
-
-    function openEditModal(card, isNewScan = false) {
-      document.getElementById('modalTitle').textContent = isNewScan ? '辨識完成 - 確認並儲存' : '名片詳細資料';
-      document.getElementById('fieldId').value = card.id || '';
-      document.getElementById('fieldFileId').value = card.fileId || '';
-      document.getElementById('fieldImageUrl').value = isNewScan ? '' : (card.imageUrl || '');
-      document.getElementById('fieldName').value = card.name || '';
-      document.getElementById('fieldCategory').value = card.category || '未分類';
-      document.getElementById('fieldTitle').value = card.title || '';
-      document.getElementById('fieldCompany').value = card.company || '';
-      document.getElementById('fieldDepartment').value = card.department || '';
-      document.getElementById('fieldMobile').value = card.mobile || '';
-      document.getElementById('fieldPhone').value = card.phone || '';
-      document.getElementById('fieldEmail').value = card.email || '';
-      document.getElementById('fieldAddress').value = card.address || '';
-      document.getElementById('fieldWebsite').value = card.website || '';
-      document.getElementById('fieldTaxId').value = card.taxId || '';
-      document.getElementById('fieldNotes').value = card.notes || '';
-
-      const previewBox = document.getElementById('previewImageBox');
-      const previewImg = document.getElementById('croppedPreviewImg');
-      if (card.imageUrl) {
-        previewImg.src = card.imageUrl;
-        previewBox.classList.remove('hidden');
-      } else {
-        previewBox.classList.add('hidden');
-      }
-
-      document.getElementById('deleteCardBtn').classList.toggle('hidden', isNewScan || !card.id);
-      document.getElementById('editModal').classList.remove('hidden');
-    }
-
-    function closeEditModal() {
-      pendingCroppedBase64 = null;
-      document.getElementById('editModal').classList.add('hidden');
-    }
-
-    function openSettingsModal() {
-      document.getElementById('settingsModal').classList.remove('hidden');
-    }
-
-    // ================= 雙指縮放 (Pinch-to-Zoom) 與拖曳平移引擎 =================
-    let lbScale = 1, lbPosX = 0, lbPosY = 0;
-    let lbStartDist = 0, lbStartScale = 1;
-    let lbStartX = 0, lbStartY = 0, lbLastPosX = 0, lbLastPosY = 0;
-    let lbLastTap = 0;
-
-    function openLightbox(url) {
-      if (!url) return;
-      const highResUrl = url.replace(/sz=w\d+/, 'sz=w2000');
-      document.getElementById('lightboxImg').src = highResUrl;
-      resetLightboxZoom();
-      document.getElementById('lightboxModal').classList.remove('hidden');
-    }
-
-    function closeLightbox() {
-      document.getElementById('lightboxModal').classList.add('hidden');
-    }
-
-    function resetLightboxZoom() {
-      lbScale = 1; lbPosX = 0; lbPosY = 0;
-      lbLastPosX = 0; lbLastPosY = 0;
-      applyLightboxTransform();
-    }
-
-    function applyLightboxTransform() {
-      const img = document.getElementById('lightboxImg');
-      const label = document.getElementById('zoomLevelText');
-      if (img) img.style.transform = `translate(${lbPosX}px, ${lbPosY}px) scale(${lbScale})`;
-      if (label) label.textContent = `${Math.round(lbScale * 100)}%（雙指可放大 / 雙擊縮放）`;
-    }
-
-    function initLightboxGestures() {
-      const vp = document.getElementById('lightboxViewport');
-      if (!vp) return;
-
-      vp.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 2) {
-          lbStartDist = Math.hypot(
-            e.touches[0].clientX - e.touches[1].clientX,
-            e.touches[0].clientY - e.touches[1].clientY
-          );
-          lbStartScale = lbScale;
-        } else if (e.touches.length === 1) {
-          const now = Date.now();
-          if (now - lbLastTap < 280) {
-            if (lbScale > 1.1) resetLightboxZoom();
-            else { lbScale = 2.5; applyLightboxTransform(); }
-          }
-          lbLastTap = now;
-          lbStartX = e.touches[0].clientX - lbLastPosX;
-          lbStartY = e.touches[0].clientY - lbLastPosY;
-        }
-      }, { passive: true });
-
-      vp.addEventListener('touchmove', (e) => {
-        e.preventDefault();
-        if (e.touches.length === 2 && lbStartDist > 0) {
-          const dist = Math.hypot(
-            e.touches[0].clientX - e.touches[1].clientX,
-            e.touches[0].clientY - e.touches[1].clientY
-          );
-          lbScale = Math.min(4.5, Math.max(1, lbStartScale * (dist / lbStartDist)));
-          if (lbScale === 1) { lbPosX = 0; lbPosY = 0; lbLastPosX = 0; lbLastPosY = 0; }
-          applyLightboxTransform();
-        } else if (e.touches.length === 1 && lbScale > 1) {
-          lbPosX = e.touches[0].clientX - lbStartX;
-          lbPosY = e.touches[0].clientY - lbStartY;
-          lbLastPosX = lbPosX;
-          lbLastPosY = lbPosY;
-          applyLightboxTransform();
-        }
-      }, { passive: false });
-    }
-
-    function clearSearch() {
-      document.getElementById('searchInput').value = '';
-      renderCardList();
-    }
-
-    function showLoading(show, title, sub) {
-      const el = document.getElementById('loadingOverlay');
-      if (show) {
-        document.getElementById('loadingTitle').textContent = title;
-        document.getElementById('loadingSub').textContent = sub;
-        el.classList.remove('hidden');
-      } else {
-        el.classList.add('hidden');
-      }
-    }
-
-    function readFileAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function loadImage(src) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = src;
-      });
-    }
-
-    function createResizedBase64(img, maxDim, quality) {
-      let w = img.naturalWidth;
-      let h = img.naturalHeight;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-        else { w = Math.round((w * maxDim) / h); h = maxDim; }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-  </script>
-</body>
-</html>
+      const wb = XLSX.
