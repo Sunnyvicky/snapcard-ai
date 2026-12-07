@@ -65,7 +65,7 @@
 </head>
 <body class="text-slate-800 select-none">
 
-  <!-- ================= 設定區：請在此貼上你的 GAS 部署網址 ================= -->
+  <!-- ================= 設定區：GAS 部署網址 ================= -->
   <script>
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwprNy3q0hCXVWiMpMwP6rhpLeymMSRL6ZdArCWtKRkHjw8haZh6MdjH_bRUzU29X0V/exec";
     const DEFAULT_LICENSE_KEY = "";
@@ -111,7 +111,7 @@
   <main class="app-main pt-3 min-h-screen">
     <div class="flex justify-between items-center mb-2.5 px-1">
       <span id="cardCountText" class="text-xs font-medium text-slate-500">載入名片庫中...</span>
-      <span class="text-[11px] text-slate-400">點擊縮圖可放大</span>
+      <span class="text-[11px] text-slate-400">點擊縮圖可雙指放大</span>
     </div>
     <div id="cardListContainer" class="space-y-2.5"></div>
   </main>
@@ -152,7 +152,7 @@
       <div class="p-4 overflow-y-auto space-y-3.5 flex-1 select-text">
         <div id="previewImageBox" class="hidden bg-slate-100 rounded-xl p-2 border border-slate-200 flex flex-col items-center">
           <img id="croppedPreviewImg" src="" alt="裁切後名片" onclick="openLightbox(this.src)" class="max-h-44 rounded-lg shadow-sm object-contain cursor-zoom-in" />
-          <span class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> 已自動去背裁切並保留原始解析度（點擊可放大）</span>
+          <span class="text-[11px] text-slate-500 mt-1.5"><i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> 點擊名片可全螢幕雙指縮放檢視</span>
         </div>
 
         <input type="hidden" id="fieldId" />
@@ -165,8 +165,8 @@
             <input id="fieldName" type="text" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-500">分類標籤</label>
-            <input id="fieldCategory" type="text" list="categoryOptions" placeholder="例如：客戶、供應商..."
+            <label class="text-xs font-semibold text-slate-500">產業分類</label>
+            <input id="fieldCategory" type="text" list="categoryOptions" placeholder="例如：光學、半導體..."
               class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
             <datalist id="categoryOptions"></datalist>
           </div>
@@ -303,10 +303,23 @@
     </div>
   </div>
 
-  <!-- 全螢幕名片放大檢視 Lightbox -->
-  <div id="lightboxModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4">
-    <img id="lightboxImg" src="" alt="名片全螢幕檢視" class="max-w-full max-h-[82vh] object-contain rounded-lg shadow-2xl" />
-    <p class="text-white/70 text-xs mt-4">點擊畫面任意處關閉預覽</p>
+  <!-- ================= 全螢幕名片雙指縮放檢視 Lightbox ================= -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col overflow-hidden touch-none">
+    <div class="flex items-center justify-between px-4 py-3 text-white z-10 bg-black/50" style="padding-top: calc(var(--sat) + 10px);">
+      <span id="zoomLevelText" class="text-xs font-mono text-white/80">100%（雙指可放大 / 雙擊縮放）</span>
+      <div class="flex items-center gap-2">
+        <button onclick="resetLightboxZoom()" class="px-3 py-1.5 rounded-full bg-white/15 text-xs text-white active:bg-white/25">重設大小</button>
+        <button onclick="closeLightbox()" class="w-9 h-9 rounded-full bg-white/20 text-white flex items-center justify-center active:bg-white/30">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="lightboxViewport" class="flex-1 w-full h-full flex items-center justify-center overflow-hidden relative">
+      <img id="lightboxImg" src="" alt="名片全螢幕檢視"
+        class="max-w-[96vw] max-h-[82vh] object-contain rounded-lg shadow-2xl select-none transition-transform duration-75"
+        style="transform-origin: center center;" />
+    </div>
   </div>
 
   <!-- ================= 核心邏輯腳本 ================= -->
@@ -320,6 +333,7 @@
       const savedKey = localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
       if (savedKey) localStorage.setItem('snapcard_license_key', savedKey);
       document.getElementById('licenseKeyInput').value = savedKey;
+      initLightboxGestures();
       loadCards(false);
     });
 
@@ -428,6 +442,13 @@
       renderCardList();
     }
 
+    function formatDialUri(rawPhone) {
+      if (!rawPhone) return '';
+      let s = String(rawPhone).trim();
+      s = s.replace(/[#轉]|ext\.?/gi, ',');
+      return s.replace(/[^\d+,]/g, '');
+    }
+
     function renderCardList() {
       renderCategoryBar();
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -469,8 +490,9 @@
         const deptAndTitle = [card.department, card.title].filter(Boolean).join(' · ');
         const catBadge = (card.category && card.category.trim()) ? card.category.trim() : '未分類';
         const phoneDisplay = card.mobile || card.phone || '';
-        const callBtn = phoneDisplay
-          ? `<a href="tel:${phoneDisplay}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center active:bg-emerald-100 flex-none">
+        const dialUri = formatDialUri(phoneDisplay);
+        const callBtn = dialUri
+          ? `<a href="tel:${dialUri}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center active:bg-emerald-100 flex-none">
                <i class="fa-solid fa-phone text-xs"></i>
              </a>`
           : '';
@@ -828,10 +850,78 @@
       document.getElementById('settingsModal').classList.remove('hidden');
     }
 
+    // ================= 雙指縮放 (Pinch-to-Zoom) 與拖曳平移引擎 =================
+    let lbScale = 1, lbPosX = 0, lbPosY = 0;
+    let lbStartDist = 0, lbStartScale = 1;
+    let lbStartX = 0, lbStartY = 0, lbLastPosX = 0, lbLastPosY = 0;
+    let lbLastTap = 0;
+
     function openLightbox(url) {
       if (!url) return;
-      document.getElementById('lightboxImg').src = url;
+      const highResUrl = url.replace(/sz=w\d+/, 'sz=w2000');
+      document.getElementById('lightboxImg').src = highResUrl;
+      resetLightboxZoom();
       document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+    }
+
+    function resetLightboxZoom() {
+      lbScale = 1; lbPosX = 0; lbPosY = 0;
+      lbLastPosX = 0; lbLastPosY = 0;
+      applyLightboxTransform();
+    }
+
+    function applyLightboxTransform() {
+      const img = document.getElementById('lightboxImg');
+      const label = document.getElementById('zoomLevelText');
+      if (img) img.style.transform = `translate(${lbPosX}px, ${lbPosY}px) scale(${lbScale})`;
+      if (label) label.textContent = `${Math.round(lbScale * 100)}%（雙指可放大 / 雙擊縮放）`;
+    }
+
+    function initLightboxGestures() {
+      const vp = document.getElementById('lightboxViewport');
+      if (!vp) return;
+
+      vp.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          lbStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          lbStartScale = lbScale;
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - lbLastTap < 280) {
+            if (lbScale > 1.1) resetLightboxZoom();
+            else { lbScale = 2.5; applyLightboxTransform(); }
+          }
+          lbLastTap = now;
+          lbStartX = e.touches[0].clientX - lbLastPosX;
+          lbStartY = e.touches[0].clientY - lbLastPosY;
+        }
+      }, { passive: true });
+
+      vp.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 2 && lbStartDist > 0) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          lbScale = Math.min(4.5, Math.max(1, lbStartScale * (dist / lbStartDist)));
+          if (lbScale === 1) { lbPosX = 0; lbPosY = 0; lbLastPosX = 0; lbLastPosY = 0; }
+          applyLightboxTransform();
+        } else if (e.touches.length === 1 && lbScale > 1) {
+          lbPosX = e.touches[0].clientX - lbStartX;
+          lbPosY = e.touches[0].clientY - lbStartY;
+          lbLastPosX = lbPosX;
+          lbLastPosY = lbPosY;
+          applyLightboxTransform();
+        }
+      }, { passive: false });
     }
 
     function clearSearch() {
