@@ -812,35 +812,57 @@
       }
     }
 
-    /**
-     * 一鍵呼叫後端 AI 讀取 Google Drive 原圖，補齊試算表中缺漏的單位與職稱
+ /**
+     * 自動小批次接力呼叫後端 AI（每次 5 張即時存檔），補齊試算表中缺漏的單位與職稱
      */
     async function triggerAiEnrichDeptTitle() {
-      const missingCount = allCards.filter(c => c.imageUrl && (!c.department || !c.title)).length;
-      if (missingCount === 0) {
+      const targets = allCards.filter(c => c.imageUrl && (!c.department || !c.title));
+      if (targets.length === 0) {
         alert("目前所有名片都已經有完整的單位與職稱囉！");
         return;
       }
-      if (!confirm(`偵測到有 ${missingCount} 張名片缺少「單位」或「職稱」，是否讓 AI 自動讀取名片原圖進行辨識補齊？（每次最多處理 25 張）`)) {
+      if (!confirm(`偵測到有 ${targets.length} 張名片缺少「單位」或「職稱」，系統將每 5 張自動分批掃描並即時存檔，確定開始嗎？`)) {
         return;
       }
 
       document.getElementById('settingsModal').classList.add('hidden');
-      showLoading(true, "AI 正在重新檢視名片原圖...", "自動補齊缺漏的單位、職稱與電話開頭 0（約需 15～30 秒）");
+      const checkedIds = [];
+      let totalUpdated = 0;
 
       try {
-        const res = await callGasApi({ action: 'enrich_missing' });
-        if (res.status === 'ok') {
-          await loadCards(false);
-          const remainMsg = res.remainingCount > 0
-            ? `\n尚有 ${res.remainingCount} 張待補齊，可再次點擊按鈕繼續完成。`
-            : `\n所有名片皆已處理完畢！`;
-          alert(`補齊完成！本次共為 ${res.enrichedCount} 張名片更新了單位與職稱。${remainMsg}`);
-        } else {
-          alert("補齊失敗：" + res.message);
+        while (true) {
+          const doneCount = checkedIds.length;
+          showLoading(
+            true,
+            `AI 正在補齊單位與職稱（已檢查 ${doneCount} / ${targets.length} 張）`,
+            "每 5 張自動寫入試算表存檔，絕不逾時，請稍候..."
+          );
+
+          const res = await callGasApi({
+            action: 'enrich_missing',
+            skipIds: checkedIds
+          });
+
+          if (res.status !== 'ok') {
+            throw new Error(res.message || '執行中斷');
+          }
+
+          if (Array.isArray(res.processedIds)) {
+            checkedIds.push(...res.processedIds);
+          }
+          totalUpdated += (res.updatedCount || 0);
+
+          // 若沒有剩餘待處理名片，或本批已無任何可處理項目，即結束迴圈
+          if (!res.remainingCount || res.remainingCount <= 0 || !res.processedIds || res.processedIds.length === 0) {
+            break;
+          }
         }
+
+        await loadCards(false);
+        alert(`全部掃描完成！共檢查 ${checkedIds.length} 張名片，成功為 ${totalUpdated} 張名片補齊了單位或職稱。`);
       } catch (e) {
-        alert("連線逾時或發生錯誤：" + e.message);
+        await loadCards(false);
+        alert(`掃描中斷（已完成的進度皆已自動存檔）：${e.message}`);
       } finally {
         showLoading(false);
       }
