@@ -14,10 +14,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-
+  <!-- 原生內嵌 CSS：不等待外部 CDN 載入，0.1 秒內立刻渲染深藍啟動畫面，避免白屏等待 -->
   <style>
     :root {
       --sat: env(safe-area-inset-top, 0px);
@@ -30,11 +27,166 @@
       height: 100%;
       margin: 0;
       padding: 0;
-      background-color: #f8fafc;
+      background-color: #0f172a;
       overscroll-behavior-y: none;
       -webkit-tap-highlight-color: transparent;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", sans-serif;
     }
+
+    /* ================= 零延遲開機啟動畫面 (Splash Screen) ================= */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      padding: calc(var(--sat) + 16px) 24px calc(var(--sab) + 16px);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #splashScreen.splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* 不透明純白名片（穩定居中不晃動） */
+    .splash-white-card {
+      width: 184px;
+      height: 112px;
+      background-color: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.15);
+      padding: 15px;
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* AI 掃描光條動畫 */
+    @keyframes scanLaser {
+      0%, 100% { top: 10%; opacity: 0.45; }
+      50% { top: 86%; opacity: 1; }
+    }
+    .splash-scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #2563eb, #06b6d4, #2563eb, transparent);
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.85);
+      animation: scanLaser 1.6s ease-in-out infinite;
+    }
+
+    .splash-card-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .splash-avatar-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background-color: #eff6ff;
+      border: 1px solid #bfdbfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2563eb;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .splash-lines {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .splash-line-dark {
+      height: 9px;
+      width: 64px;
+      background-color: #1e293b;
+      border-radius: 99px;
+    }
+    .splash-line-blue {
+      height: 6px;
+      width: 92px;
+      background-color: #3b82f6;
+      border-radius: 99px;
+    }
+    .splash-card-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+    .splash-line-gray1 {
+      height: 5px;
+      width: 78px;
+      background-color: #cbd5e1;
+      border-radius: 99px;
+      margin-bottom: 5px;
+    }
+    .splash-line-gray2 {
+      height: 5px;
+      width: 106px;
+      background-color: #e2e8f0;
+      border-radius: 99px;
+    }
+    .splash-badge {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background-color: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+    .splash-title {
+      margin: 24px 0 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .splash-title span {
+      color: #38bdf8;
+    }
+    .splash-slogan {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: #cbd5e1;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+    }
+    .splash-footer {
+      position: absolute;
+      bottom: calc(var(--sab) + 32px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+    .splash-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #38bdf8;
+      animation: pulseDot 1.2s infinite;
+    }
+
+    /* 主介面排版規則 */
     .app-header {
       padding-top: calc(var(--sat) + 12px);
       padding-left: calc(var(--sal) + 16px);
@@ -61,108 +213,41 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-
-    /* ================= 開機啟動畫面 (Splash Screen) 動畫 ================= */
-    @keyframes floatCard {
-      0%, 100% {
-        transform: translateY(0px) rotate(-1deg);
-      }
-      50% {
-        transform: translateY(-14px) rotate(1deg);
-      }
-    }
-    @keyframes scanLaser {
-      0%, 100% {
-        top: 12%;
-        opacity: 0.3;
-      }
-      50% {
-        top: 84%;
-        opacity: 1;
-      }
-    }
-    @keyframes shadowPulse {
-      0%, 100% {
-        transform: scale(1);
-        opacity: 0.45;
-      }
-      50% {
-        transform: scale(0.8);
-        opacity: 0.2;
-      }
-    }
-    .splash-card-float {
-      animation: floatCard 2.2s ease-in-out infinite;
-    }
-    .splash-scan-line {
-      animation: scanLaser 2s ease-in-out infinite;
-    }
-    .splash-shadow {
-      animation: shadowPulse 2.2s ease-in-out infinite;
-    }
-    #splashScreen {
-      transition: opacity 0.45s ease, visibility 0.45s ease;
-    }
-    #splashScreen.splash-hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
   </style>
+
+  <!-- 外部樣式與工具延後非同步載入，不阻塞啟動畫面顯示 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 </head>
-<body class="text-slate-800 select-none">
+<body class="bg-slate-50 text-slate-800 select-none">
 
-  <!-- ================= 開機啟動歡迎畫面 (深藍底 + 上下浮動名片 + 標語) ================= -->
-  <div id="splashScreen" class="fixed inset-0 z-50 bg-slate-900 flex flex-col items-center justify-center text-white px-6"
-       style="padding-top: var(--sat); padding-bottom: var(--sab);">
-    
-    <!-- 上下浮動的名片圖示卡片 -->
-    <div class="relative flex flex-col items-center">
-      <div class="splash-card-float w-44 h-28 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-800 to-blue-950 border border-blue-400/40 shadow-2xl shadow-blue-500/20 p-3.5 relative overflow-hidden flex flex-col justify-between">
-        <!-- 動態掃描雷射光束 -->
-        <div class="splash-scan-line absolute left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_8px_#22d3ee]"></div>
-
-        <!-- 名片上半部：大頭貼與文字線條 -->
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300">
-            <i class="fa-solid fa-address-card text-base"></i>
-          </div>
-          <div class="space-y-1.5 flex-1">
-            <div class="h-2.5 w-16 bg-white/80 rounded-full"></div>
-            <div class="h-1.5 w-24 bg-blue-300/50 rounded-full"></div>
-          </div>
-        </div>
-
-        <!-- 名片下半部：聯絡資訊線條與 AI 標記 -->
-        <div class="flex items-end justify-between">
-          <div class="space-y-1">
-            <div class="h-1.5 w-20 bg-slate-400/40 rounded-full"></div>
-            <div class="h-1.5 w-28 bg-slate-400/30 rounded-full"></div>
-          </div>
-          <span class="text-[9px] font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-500/30 text-cyan-300 border border-cyan-400/30">
-            AI OCR
-          </span>
+  <!-- ================= 開機啟動畫面（零延遲顯示、純白不透明名片、不晃動） ================= -->
+  <div id="splashScreen">
+    <div class="splash-white-card">
+      <div class="splash-scan-line"></div>
+      <div class="splash-card-top">
+        <div class="splash-avatar-box">ID</div>
+        <div class="splash-lines">
+          <div class="splash-line-dark"></div>
+          <div class="splash-line-blue"></div>
         </div>
       </div>
-
-      <!-- 底部隨名片上下浮動縮放的陰影 -->
-      <div class="splash-shadow w-32 h-2.5 bg-black/60 rounded-full blur-xs mt-4"></div>
+      <div class="splash-card-bottom">
+        <div>
+          <div class="splash-line-gray1"></div>
+          <div class="splash-line-gray2"></div>
+        </div>
+        <span class="splash-badge">AI OCR</span>
+      </div>
     </div>
 
-    <!-- App 標題與一句話標語 -->
-    <div class="mt-7 text-center">
-      <h1 class="text-2xl font-extrabold tracking-tight text-white flex items-center justify-center gap-2">
-        SnapCard <span class="text-cyan-400">AI</span>
-      </h1>
-      <p class="text-sm text-slate-300 mt-2 tracking-wide font-medium">
-        每一次相遇都值得期待
-      </p>
-    </div>
+    <h1 class="splash-title">SnapCard <span>AI</span></h1>
+    <p class="splash-slogan">智能名片辨識，讓人脈一拍即存</p>
 
-    <!-- 底部同步進度微提示 -->
-    <div class="absolute bottom-10 flex items-center gap-2 text-xs text-slate-400" style="bottom: calc(var(--sab) + 32px);">
-      <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
-      <span id="splashStatusText">正在連線雲端名片庫...</span>
+    <div class="splash-footer">
+      <span class="splash-dot"></span>
+      <span id="splashStatusText">正在載入名片庫...</span>
     </div>
   </div>
 
@@ -209,7 +294,7 @@
   </header>
 
   <!-- 主內容區 -->
-  <main class="app-main pt-3 min-h-screen">
+  <main class="app-main pt-3 min-h-screen bg-slate-50">
     <div class="flex justify-between items-center mb-2.5 px-1">
       <span id="cardCountText" class="text-xs font-medium text-slate-500">載入名片庫中...</span>
       <span class="text-[11px] text-slate-400">點擊縮圖可雙指放大</span>
@@ -471,6 +556,7 @@
     let pendingAvatarBase64 = null;
     let duplicateMatchId = null;
     let splashDismissed = false;
+    const splashStartTime = Date.now();
 
     function hideSplashScreen() {
       if (splashDismissed) return;
@@ -478,20 +564,19 @@
       const splash = document.getElementById('splashScreen');
       if (splash) {
         splash.classList.add('splash-hidden');
-        setTimeout(() => { splash.style.display = 'none'; }, 500);
+        setTimeout(() => { splash.style.display = 'none'; }, 400);
       }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      // 主動解除舊版失效的 Service Worker 快取，確保每次開啟都能拿到最新程式
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then(regs => {
           regs.forEach(reg => reg.unregister());
         }).catch(() => {});
       }
 
-      // 防呆保護：無論網路快慢，最多 2.2 秒自動淡出啟動畫面，絕不卡死
-      setTimeout(hideSplashScreen, 2200);
+      // 最多停留 1.5 秒即進入主畫面
+      setTimeout(hideSplashScreen, 1500);
 
       const savedKey = localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
       if (savedKey) localStorage.setItem('snapcard_license_key', savedKey);
@@ -555,8 +640,10 @@
         statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span> 離線模式（顯示快取）`;
       } finally {
         if (showSpin) icon.classList.remove('fa-spin');
-        // 資料讀取完畢後，平滑淡出啟動畫面
-        setTimeout(hideSplashScreen, 450);
+        // 確保啟動畫面至少展示滿 1 秒，不超過 1.5 秒即平滑退場
+        const elapsed = Date.now() - splashStartTime;
+        const remain = Math.max(0, 1000 - elapsed);
+        setTimeout(hideSplashScreen, remain);
       }
     }
 
