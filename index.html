@@ -38,14 +38,15 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: radial-gradient(circle at 50% 42%, #1e2d5a 0%, #152042 65%, #101935 100%);
+      background: radial-gradient(circle at 50% 42%, #223468 0%, #172347 62%, #101935 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       color: #ffffff;
       padding: calc(var(--sat) + 16px) 24px calc(var(--sab) + 16px);
-      transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.38s ease;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+      cursor: pointer;
     }
     #splashScreen.splash-hidden {
       opacity: 0;
@@ -53,55 +54,100 @@
       pointer-events: none;
     }
 
-    /* 進場優雅浮現（僅在開啟瞬間輕柔定格，絕不反覆晃動） */
     @keyframes splashFadeUp {
-      0% { opacity: 0; transform: translateY(8px) scale(0.97); }
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .splash-content {
       display: flex;
       flex-direction: column;
       align-items: center;
-      animation: splashFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: splashFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* 精緻小巧的純白名片圖示 */
+    /* 精緻小巧的純白不透明名片圖示（穩定不晃動） */
     .splash-icon-card {
-      width: 86px;
-      height: 56px;
-      border-radius: 9px;
+      width: 102px;
+      height: 66px;
+      border-radius: 11px;
       background-color: #ffffff;
       box-shadow:
-        0 14px 30px -6px rgba(6, 11, 28, 0.55),
-        0 2px 6px rgba(0, 0, 0, 0.2);
+        0 18px 38px -6px rgba(6, 11, 28, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.85);
       position: relative;
       overflow: hidden;
     }
 
-    /* 暖橘色橫條微光呼吸 */
-    @keyframes orangeGlow {
-      0%, 100% { opacity: 0.92; }
-      50% { opacity: 1; box-shadow: 0 0 8px rgba(245, 142, 60, 0.65); }
+    /* 暖橘色光條：上下微掃描 + 呼吸光暈動畫 */
+    @keyframes orangeScanBreath {
+      0%, 100% {
+        top: 44px;
+        opacity: 0.9;
+        box-shadow: 0 0 6px rgba(242, 140, 56, 0.45);
+      }
+      50% {
+        top: 15px;
+        opacity: 1;
+        box-shadow: 0 0 16px rgba(242, 140, 56, 0.98), 0 0 5px #ffbe7d;
+      }
     }
-    .splash-orange-bar {
-      animation: orangeGlow 1.5s ease-in-out infinite;
+    .splash-orange-scanner {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #ea761c 0%, #f79b4b 50%, #ea761c 100%);
+      animation: orangeScanBreath 2.1s ease-in-out infinite;
+      pointer-events: none;
     }
 
     .splash-brand {
-      margin: 26px 0 0;
-      font-size: 28px;
+      margin: 28px 0 0;
+      font-size: 30px;
       font-weight: 700;
-      letter-spacing: 0.015em;
+      letter-spacing: 0.02em;
       color: #ffffff;
       line-height: 1.15;
     }
     .splash-slogan {
       margin: 12px 0 0;
-      font-size: 13px;
-      color: rgba(203, 213, 225, 0.72);
+      font-size: 13.5px;
+      color: rgba(203, 213, 225, 0.8);
       font-weight: 400;
-      letter-spacing: 0.22em;
-      padding-left: 0.22em; /* 視覺置中補償字距 */
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+    }
+
+    /* 底部 4 秒極簡進度細線 */
+    .splash-progress-wrap {
+      position: absolute;
+      bottom: calc(var(--sab) + 38px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .splash-progress-track {
+      width: 116px;
+      height: 2.5px;
+      background-color: rgba(255, 255, 255, 0.14);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    @keyframes progressFill4s {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .splash-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f28c38, #ffb36b);
+      border-radius: 99px;
+      animation: progressFill4s 4s linear forwards;
+    }
+    .splash-skip-hint {
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.58);
+      letter-spacing: 0.08em;
     }
 
     /* 主介面排版規則 */
@@ -140,23 +186,30 @@
 </head>
 <body class="bg-slate-50 text-slate-800 select-none">
 
-  <!-- ================= 開機啟動畫面（極簡純白名片 + 暖橘點綴 + SnapCard） ================= -->
-  <div id="splashScreen">
+  <!-- ================= 開機啟動畫面（極簡純白名片 + 暖橘光條微掃描呼吸 + 4秒停留） ================= -->
+  <div id="splashScreen" onclick="hideSplashScreen()">
     <div class="splash-content">
       <div class="splash-icon-card">
-        <svg width="86" height="56" viewBox="0 0 86 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- 左側柔和圓形頭像點 -->
-          <circle cx="20" cy="22" r="7.5" fill="#E2E8F0" />
+        <svg width="102" height="66" viewBox="0 0 102 66" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- 左側淡灰藍圓形頭像點 -->
+          <circle cx="24" cy="27" r="9" fill="#DCE4EE" />
           <!-- 右側雙條文字示意線 -->
-          <rect x="35" y="17.5" width="36" height="3.6" rx="1.8" fill="#8C9BAE" />
-          <rect x="35" y="24.5" width="25" height="3.6" rx="1.8" fill="#B0BCCB" />
-          <!-- 下方經典暖橘色裝飾橫條 -->
-          <rect class="splash-orange-bar" x="0" y="38.5" width="86" height="4.2" fill="#F28C38" />
+          <rect x="42" y="21.5" width="42" height="4.2" rx="2.1" fill="#8C9BAE" />
+          <rect x="42" y="30" width="30" height="4.2" rx="2.1" fill="#B0BCCB" />
         </svg>
+        <!-- 暖橘色微掃描呼吸光條 -->
+        <div class="splash-orange-scanner"></div>
       </div>
 
       <h1 class="splash-brand">SnapCard</h1>
       <p class="splash-slogan">每一次相遇都值得期待</p>
+    </div>
+
+    <div class="splash-progress-wrap">
+      <div class="splash-progress-track">
+        <div class="splash-progress-fill"></div>
+      </div>
+      <span class="splash-skip-hint">輕觸畫面可立即進入</span>
     </div>
   </div>
 
@@ -191,7 +244,7 @@
     <!-- 搜尋列 -->
     <div class="mt-3 relative">
       <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-      <input id="searchInput" type="text" oninput="renderCardList()" placeholder="搜尋姓名、英文名、公司、部門、職稱或電話..."
+      <input id="searchInput" type="text" oninput="renderCardList()" placeholder="搜尋姓名、英文名、公司、單位、職稱或電話..."
         class="w-full bg-slate-800 text-white placeholder-slate-400 text-sm rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 select-text" />
       <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
         <i class="fa-solid fa-circle-xmark"></i>
@@ -296,7 +349,7 @@
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-xs font-semibold text-slate-500">姓名 (含英文名) *</label>
+            <label class="text-xs font-semibold text-slate-500">姓名 (英文) *</label>
             <input id="fieldName" type="text" placeholder="例如：陳大衛 (David)" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
           <div>
@@ -309,7 +362,7 @@
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="text-xs font-semibold text-slate-500">部門</label>
+            <label class="text-xs font-semibold text-slate-500">單位 / 部門</label>
             <input id="fieldDepartment" type="text" placeholder="例如：營業一部、研發處" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
           <div>
@@ -395,7 +448,7 @@
     </div>
   </div>
 
-  <!-- 資料管理 / Excel 匯出 / 舊 JSON 匯入 Modal -->
+  <!-- 資料管理 / Excel 匯出 / AI 補齊單位職稱 Modal -->
   <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl" style="padding-bottom: calc(var(--sab) + 20px);">
       <div class="flex justify-between items-center pb-3 border-b border-slate-100">
@@ -413,6 +466,11 @@
 
         <button onclick="exportToExcel()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
           <i class="fa-solid fa-file-excel text-base"></i> 下載為 Excel 檔案 (.xlsx)
+        </button>
+
+        <!-- 新增：一鍵 AI 補齊舊名片缺漏的單位與職稱 -->
+        <button onclick="triggerAiEnrichDeptTitle()" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-sm flex items-center justify-center gap-2 active:bg-indigo-100">
+          <i class="fa-solid fa-wand-magic-sparkles text-base"></i> AI 自動補齊缺漏的單位與職稱
         </button>
 
         <div>
@@ -466,6 +524,7 @@
     let duplicateMatchId = null;
     let splashDismissed = false;
     const splashStartTime = Date.now();
+    const SPLASH_DURATION_MS = 4000;
 
     function hideSplashScreen() {
       if (splashDismissed) return;
@@ -473,7 +532,7 @@
       const splash = document.getElementById('splashScreen');
       if (splash) {
         splash.classList.add('splash-hidden');
-        setTimeout(() => { splash.style.display = 'none'; }, 400);
+        setTimeout(() => { splash.style.display = 'none'; }, 480);
       }
     }
 
@@ -484,8 +543,7 @@
         }).catch(() => {});
       }
 
-      // 最多停留 1.4 秒即平滑進入主畫面
-      setTimeout(hideSplashScreen, 1400);
+      setTimeout(hideSplashScreen, SPLASH_DURATION_MS);
 
       const savedKey = localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
       if (savedKey) localStorage.setItem('snapcard_license_key', savedKey);
@@ -548,7 +606,7 @@
       } finally {
         if (showSpin) icon.classList.remove('fa-spin');
         const elapsed = Date.now() - splashStartTime;
-        const remain = Math.max(0, 950 - elapsed);
+        const remain = Math.max(0, SPLASH_DURATION_MS - elapsed);
         setTimeout(hideSplashScreen, remain);
       }
     }
@@ -656,9 +714,17 @@
 
         const thumbHtml = `<div class="relative flex-none">${thumbInner}${avatarBadge}</div>`;
 
-        const deptAndTitle = [card.department, card.title].filter(Boolean).join(' · ');
+        // 個人名片四行標準排版：
+        // 1. 姓名 (英文)
+        // 2. 單位 . 職稱
+        // 3. 公司
+        // 4. 電話
+        const deptStr = (card.department || '').trim();
+        const titleStr = (card.title || '').trim();
+        const deptAndTitle = [deptStr, titleStr].filter(Boolean).join(' · ');
+
         const catBadge = (card.category && card.category.trim()) ? card.category.trim() : '未分類';
-        const phoneDisplay = card.mobile || card.phone || '';
+        const phoneDisplay = (card.mobile || card.phone || '').trim();
         const dialUri = formatDialUri(phoneDisplay);
         const callBtn = dialUri
           ? `<a href="tel:${dialUri}" onclick="event.stopPropagation()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center active:bg-emerald-100 flex-none">
@@ -671,12 +737,16 @@
                class="bg-white rounded-2xl p-3 shadow-2xs border border-slate-100 active:scale-[0.99] transition flex items-center gap-3 cursor-pointer">
             ${thumbHtml}
             <div class="flex-1 min-w-0">
-              <div class="flex items-baseline justify-between gap-1">
-                <h3 class="font-bold text-base text-slate-900 truncate">${escapeHtml(card.name || '未命名')}</h3>
+              <!-- 第 1 行：姓名 (英文) -->
+              <div class="flex items-baseline justify-between gap-1.5">
+                <h3 class="font-bold text-[15px] text-slate-900 truncate">${escapeHtml(card.name || '未命名')}</h3>
                 <span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded truncate flex-none">${escapeHtml(catBadge)}</span>
               </div>
-              ${deptAndTitle ? `<p class="text-[11px] font-medium text-blue-600 truncate mt-0.5">${escapeHtml(deptAndTitle)}</p>` : ''}
+              <!-- 第 2 行：單位 · 職稱 -->
+              ${deptAndTitle ? `<p class="text-[11.5px] font-semibold text-blue-600 truncate mt-0.5">${escapeHtml(deptAndTitle)}</p>` : ''}
+              <!-- 第 3 行：公司 -->
               <p class="text-xs font-medium text-slate-700 truncate mt-0.5">${escapeHtml(card.company || '未填寫公司')}</p>
+              <!-- 第 4 行：電話 -->
               <div class="flex items-center justify-between mt-1.5">
                 <span class="text-xs text-slate-500 font-mono truncate">${escapeHtml(phoneDisplay || card.email || '')}</span>
                 ${callBtn}
@@ -691,7 +761,7 @@
       event.target.value = '';
       if (!file) return;
 
-      showLoading(true, "AI 正在辨識並透視拉正名片...", "自動校正傾斜、擷取部門職稱並推論英文名");
+      showLoading(true, "AI 正在辨識並透視拉正名片...", "自動校正傾斜、擷取單位職稱並推論英文名");
 
       try {
         const originalDataUrl = await readFileAsDataUrl(file);
@@ -737,6 +807,40 @@
 
       } catch (err) {
         alert("辨識發生錯誤：" + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    /**
+     * 一鍵呼叫後端 AI 讀取 Google Drive 原圖，補齊試算表中缺漏的單位與職稱
+     */
+    async function triggerAiEnrichDeptTitle() {
+      const missingCount = allCards.filter(c => c.imageUrl && (!c.department || !c.title)).length;
+      if (missingCount === 0) {
+        alert("目前所有名片都已經有完整的單位與職稱囉！");
+        return;
+      }
+      if (!confirm(`偵測到有 ${missingCount} 張名片缺少「單位」或「職稱」，是否讓 AI 自動讀取名片原圖進行辨識補齊？（每次最多處理 25 張）`)) {
+        return;
+      }
+
+      document.getElementById('settingsModal').classList.add('hidden');
+      showLoading(true, "AI 正在重新檢視名片原圖...", "自動補齊缺漏的單位、職稱與電話開頭 0（約需 15～30 秒）");
+
+      try {
+        const res = await callGasApi({ action: 'enrich_missing' });
+        if (res.status === 'ok') {
+          await loadCards(false);
+          const remainMsg = res.remainingCount > 0
+            ? `\n尚有 ${res.remainingCount} 張待補齊，可再次點擊按鈕繼續完成。`
+            : `\n所有名片皆已處理完畢！`;
+          alert(`補齊完成！本次共為 ${res.enrichedCount} 張名片更新了單位與職稱。${remainMsg}`);
+        } else {
+          alert("補齊失敗：" + res.message);
+        }
+      } catch (e) {
+        alert("連線逾時或發生錯誤：" + e.message);
       } finally {
         showLoading(false);
       }
