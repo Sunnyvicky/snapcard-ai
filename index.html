@@ -61,9 +61,110 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* ================= 開機啟動畫面 (Splash Screen) 動畫 ================= */
+    @keyframes floatCard {
+      0%, 100% {
+        transform: translateY(0px) rotate(-1deg);
+      }
+      50% {
+        transform: translateY(-14px) rotate(1deg);
+      }
+    }
+    @keyframes scanLaser {
+      0%, 100% {
+        top: 12%;
+        opacity: 0.3;
+      }
+      50% {
+        top: 84%;
+        opacity: 1;
+      }
+    }
+    @keyframes shadowPulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.45;
+      }
+      50% {
+        transform: scale(0.8);
+        opacity: 0.2;
+      }
+    }
+    .splash-card-float {
+      animation: floatCard 2.2s ease-in-out infinite;
+    }
+    .splash-scan-line {
+      animation: scanLaser 2s ease-in-out infinite;
+    }
+    .splash-shadow {
+      animation: shadowPulse 2.2s ease-in-out infinite;
+    }
+    #splashScreen {
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splashScreen.splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body class="text-slate-800 select-none">
+
+  <!-- ================= 開機啟動歡迎畫面 (深藍底 + 上下浮動名片 + 標語) ================= -->
+  <div id="splashScreen" class="fixed inset-0 z-50 bg-slate-900 flex flex-col items-center justify-center text-white px-6"
+       style="padding-top: var(--sat); padding-bottom: var(--sab);">
+    
+    <!-- 上下浮動的名片圖示卡片 -->
+    <div class="relative flex flex-col items-center">
+      <div class="splash-card-float w-44 h-28 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-800 to-blue-950 border border-blue-400/40 shadow-2xl shadow-blue-500/20 p-3.5 relative overflow-hidden flex flex-col justify-between">
+        <!-- 動態掃描雷射光束 -->
+        <div class="splash-scan-line absolute left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_8px_#22d3ee]"></div>
+
+        <!-- 名片上半部：大頭貼與文字線條 -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300">
+            <i class="fa-solid fa-address-card text-base"></i>
+          </div>
+          <div class="space-y-1.5 flex-1">
+            <div class="h-2.5 w-16 bg-white/80 rounded-full"></div>
+            <div class="h-1.5 w-24 bg-blue-300/50 rounded-full"></div>
+          </div>
+        </div>
+
+        <!-- 名片下半部：聯絡資訊線條與 AI 標記 -->
+        <div class="flex items-end justify-between">
+          <div class="space-y-1">
+            <div class="h-1.5 w-20 bg-slate-400/40 rounded-full"></div>
+            <div class="h-1.5 w-28 bg-slate-400/30 rounded-full"></div>
+          </div>
+          <span class="text-[9px] font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-500/30 text-cyan-300 border border-cyan-400/30">
+            AI OCR
+          </span>
+        </div>
+      </div>
+
+      <!-- 底部隨名片上下浮動縮放的陰影 -->
+      <div class="splash-shadow w-32 h-2.5 bg-black/60 rounded-full blur-xs mt-4"></div>
+    </div>
+
+    <!-- App 標題與一句話標語 -->
+    <div class="mt-7 text-center">
+      <h1 class="text-2xl font-extrabold tracking-tight text-white flex items-center justify-center gap-2">
+        SnapCard <span class="text-cyan-400">AI</span>
+      </h1>
+      <p class="text-sm text-slate-300 mt-2 tracking-wide font-medium">
+        每一次相遇都值得期待
+      </p>
+    </div>
+
+    <!-- 底部同步進度微提示 -->
+    <div class="absolute bottom-10 flex items-center gap-2 text-xs text-slate-400" style="bottom: calc(var(--sab) + 32px);">
+      <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+      <span id="splashStatusText">正在連線雲端名片庫...</span>
+    </div>
+  </div>
 
   <!-- ================= 設定區：GAS 部署網址 ================= -->
   <script>
@@ -369,8 +470,29 @@
     let pendingCroppedBase64 = null;
     let pendingAvatarBase64 = null;
     let duplicateMatchId = null;
+    let splashDismissed = false;
+
+    function hideSplashScreen() {
+      if (splashDismissed) return;
+      splashDismissed = true;
+      const splash = document.getElementById('splashScreen');
+      if (splash) {
+        splash.classList.add('splash-hidden');
+        setTimeout(() => { splash.style.display = 'none'; }, 500);
+      }
+    }
 
     window.addEventListener('DOMContentLoaded', () => {
+      // 主動解除舊版失效的 Service Worker 快取，確保每次開啟都能拿到最新程式
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          regs.forEach(reg => reg.unregister());
+        }).catch(() => {});
+      }
+
+      // 防呆保護：無論網路快慢，最多 2.2 秒自動淡出啟動畫面，絕不卡死
+      setTimeout(hideSplashScreen, 2200);
+
       const savedKey = localStorage.getItem('snapcard_license_key') || DEFAULT_LICENSE_KEY;
       if (savedKey) localStorage.setItem('snapcard_license_key', savedKey);
       document.getElementById('licenseKeyInput').value = savedKey;
@@ -406,13 +528,16 @@
     async function loadCards(showSpin) {
       const icon = document.getElementById('refreshIcon');
       const statusEl = document.getElementById('syncStatus');
+      const splashStatusEl = document.getElementById('splashStatusText');
       if (showSpin) icon.classList.add('fa-spin');
       statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block animate-ping"></span> 同步雲端中...`;
 
       const cached = localStorage.getItem('snapcard_cache_v3');
       if (cached) {
-        allCards = JSON.parse(cached);
-        renderCardList();
+        try {
+          allCards = JSON.parse(cached);
+          renderCardList();
+        } catch (e) {}
       }
 
       try {
@@ -422,6 +547,7 @@
           localStorage.setItem('snapcard_cache_v3', JSON.stringify(allCards));
           renderCardList();
           statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> 已同步 Google 試算表`;
+          if (splashStatusEl) splashStatusEl.textContent = `已載入 ${allCards.length} 張名片`;
         } else {
           statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400 inline-block"></span> ${result.message}`;
         }
@@ -429,6 +555,8 @@
         statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span> 離線模式（顯示快取）`;
       } finally {
         if (showSpin) icon.classList.remove('fa-spin');
+        // 資料讀取完畢後，平滑淡出啟動畫面
+        setTimeout(hideSplashScreen, 450);
       }
     }
 
@@ -621,9 +749,6 @@
       }
     }
 
-    /**
-     * 處理聯絡人頭像 / 合照上傳（自動壓縮為 800px 內清晰照片）
-     */
     async function handleAvatarSelected(event) {
       const file = event.target.files[0];
       event.target.value = '';
@@ -665,10 +790,6 @@
       }
     }
 
-    /**
-     * 四點透視拉正演算法 (Perspective Warp)：
-     * 將斜拍成梯形或旋轉的名片，無損拉直成方正矩形
-     */
     function cropAndPerspectiveWarp(img, corners, fallbackBox, rotationDeg) {
       const W = img.naturalWidth;
       const H = img.naturalHeight;
