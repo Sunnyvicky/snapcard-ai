@@ -954,4 +954,274 @@
         '建立時間': c.createdAt
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "名片通訊錄");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `SnapCard_AI_名片備份_${dateStr}.xlsx`);
+    }
+
+    async function handleSyncCategoriesFromJson(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+
+        const mappings = list.map(c => {
+          let rawCat = c.category || c.group || c.tag || c.tags || c.type || c.folder || c.label || '';
+          if (Array.isArray(rawCat)) rawCat = rawCat[0] || '';
+          return {
+            name: c.name || '',
+            company: c.company || '',
+            mobile: c.mobile || c.phone || '',
+            category: String(rawCat).trim()
+          };
+        }).filter(m => m.name && m.category && m.category !== '未分類');
+
+        if (mappings.length === 0) {
+          alert("在這個 JSON 檔案中找不到任何分類欄位資料（已檢查 category / group / tag / folder 等欄位）。");
+          return;
+        }
+
+        document.getElementById('settingsModal').classList.add('hidden');
+        showLoading(true, `正在比對並還原 ${mappings.length} 筆分類標籤...`, "僅更新試算表分類欄位，不會更動既有圖片");
+
+        const res = await callGasApi({ action: 'sync_categories', mappings: mappings });
+        if (res.status === 'ok') {
+          alert(`比對完成！已成功為試算表中的 ${res.updatedCount} 筆名片還原原本的分類標籤！`);
+          await loadCards(false);
+        } else {
+          alert("還原失敗：" + res.message);
+        }
+      } catch (e) {
+        alert("解析 JSON 失敗：" + e.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function handleImportOldJson(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+        if (list.length === 0) {
+          alert("JSON 檔案中找不到名片資料");
+          return;
+        }
+        if (!confirm(`共讀取到 ${list.length} 筆舊名片資料，將自動每 20 筆分批上傳至 Google 雲端，確定開始嗎？`)) return;
+
+        document.getElementById('settingsModal').classList.add('hidden');
+
+        const BATCH_SIZE = 20;
+        let totalImported = 0;
+
+        for (let i = 0; i < list.length; i += BATCH_SIZE) {
+          const chunk = list.slice(i, i + BATCH_SIZE);
+          const currentEnd = Math.min(i + BATCH_SIZE, list.length);
+          const percent = Math.round((currentEnd / list.length) * 100);
+
+          showLoading(
+            true,
+            `正在分批匯入名片 (${currentEnd} / ${list.length} 筆 - ${percent}%)`,
+            "請保持螢幕開啟，系統正在將文字、分類與名片影像寫入 Google 雲端..."
+          );
+
+          const res = await callGasApi({ action: 'import_batch', cards: chunk });
+          if (res.status !== 'ok') {
+            throw new Error(`第 ${i + 1}～${currentEnd} 批匯入失敗：${res.message}`);
+          }
+          totalImported += (res.count || chunk.length);
+        }
+
+        alert(`全部完成！共成功匯入 ${totalImported} 筆名片！`);
+        await loadCards(false);
+      } catch (e) {
+        alert("匯入中斷或失敗：" + e.message);
+        await loadCards(false);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function openEditModal(card, isNewScan = false) {
+      pendingAvatarBase64 = null;
+      document.getElementById('modalTitle').textContent = isNewScan ? '辨識完成 - 確認並儲存' : '名片詳細資料';
+      document.getElementById('fieldId').value = card.id || '';
+      document.getElementById('fieldFileId').value = card.fileId || '';
+      document.getElementById('fieldImageUrl').value = isNewScan ? '' : (card.imageUrl || '');
+      document.getElementById('fieldAvatarFileId').value = card.avatarFileId || '';
+      document.getElementById('fieldAvatarUrl').value = card.avatarUrl || '';
+      document.getElementById('fieldName').value = card.name || '';
+      document.getElementById('fieldCategory').value = card.category || '未分類';
+      document.getElementById('fieldTitle').value = card.title || '';
+      document.getElementById('fieldCompany').value = card.company || '';
+      document.getElementById('fieldDepartment').value = card.department || '';
+      document.getElementById('fieldMobile').value = card.mobile || '';
+      document.getElementById('fieldPhone').value = card.phone || '';
+      document.getElementById('fieldEmail').value = card.email || '';
+      document.getElementById('fieldAddress').value = card.address || '';
+      document.getElementById('fieldWebsite').value = card.website || '';
+      document.getElementById('fieldTaxId').value = card.taxId || '';
+      document.getElementById('fieldNotes').value = card.notes || '';
+
+      const previewBox = document.getElementById('previewImageBox');
+      const previewImg = document.getElementById('croppedPreviewImg');
+      if (card.imageUrl) {
+        previewImg.src = card.imageUrl;
+        previewBox.classList.remove('hidden');
+      } else {
+        previewBox.classList.add('hidden');
+      }
+
+      updateAvatarPreviewUI(card.avatarUrl || '');
+      document.getElementById('rotatePreviewBtn').classList.toggle('hidden', !isNewScan);
+      document.getElementById('deleteCardBtn').classList.toggle('hidden', isNewScan || !card.id);
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      pendingCroppedBase64 = null;
+      pendingAvatarBase64 = null;
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    // ================= 雙指縮放 (Pinch-to-Zoom) 與拖曳平移引擎 =================
+    let lbScale = 1, lbPosX = 0, lbPosY = 0;
+    let lbStartDist = 0, lbStartScale = 1;
+    let lbStartX = 0, lbStartY = 0, lbLastPosX = 0, lbLastPosY = 0;
+    let lbLastTap = 0;
+
+    function openLightbox(url) {
+      if (!url) return;
+      const highResUrl = url.replace(/sz=w\d+/, 'sz=w2000');
+      document.getElementById('lightboxImg').src = highResUrl;
+      resetLightboxZoom();
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+    }
+
+    function resetLightboxZoom() {
+      lbScale = 1; lbPosX = 0; lbPosY = 0;
+      lbLastPosX = 0; lbLastPosY = 0;
+      applyLightboxTransform();
+    }
+
+    function applyLightboxTransform() {
+      const img = document.getElementById('lightboxImg');
+      const label = document.getElementById('zoomLevelText');
+      if (img) img.style.transform = `translate(${lbPosX}px, ${lbPosY}px) scale(${lbScale})`;
+      if (label) label.textContent = `${Math.round(lbScale * 100)}%（雙指可放大 / 雙擊縮放）`;
+    }
+
+    function initLightboxGestures() {
+      const vp = document.getElementById('lightboxViewport');
+      if (!vp) return;
+
+      vp.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          lbStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          lbStartScale = lbScale;
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - lbLastTap < 280) {
+            if (lbScale > 1.1) resetLightboxZoom();
+            else { lbScale = 2.5; applyLightboxTransform(); }
+          }
+          lbLastTap = now;
+          lbStartX = e.touches[0].clientX - lbLastPosX;
+          lbStartY = e.touches[0].clientY - lbLastPosY;
+        }
+      }, { passive: true });
+
+      vp.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 2 && lbStartDist > 0) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          lbScale = Math.min(4.5, Math.max(1, lbStartScale * (dist / lbStartDist)));
+          if (lbScale === 1) { lbPosX = 0; lbPosY = 0; lbLastPosX = 0; lbLastPosY = 0; }
+          applyLightboxTransform();
+        } else if (e.touches.length === 1 && lbScale > 1) {
+          lbPosX = e.touches[0].clientX - lbStartX;
+          lbPosY = e.touches[0].clientY - lbStartY;
+          lbLastPosX = lbPosX;
+          lbLastPosY = lbPosY;
+          applyLightboxTransform();
+        }
+      }, { passive: false });
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderCardList();
+    }
+
+    function showLoading(show, title, sub) {
+      const el = document.getElementById('loadingOverlay');
+      if (show) {
+        document.getElementById('loadingTitle').textContent = title;
+        document.getElementById('loadingSub').textContent = sub;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function createResizedBase64(img, maxDim, quality) {
+      let w = img.naturalWidth;
+      let h = img.naturalHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
